@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DROPZONE: ZERO — Battle Royale 2D</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- ===== MENU PRINCIPAL ===== -->
+  <div id="menuOverlay" class="overlay">
+    <div class="menu-card">
+      <div class="brand-badge">SAISON 1 · ÎLE D'ÉMERAUDE</div>
+      <h1 class="game-title">DROPZONE<span class="accent">: ZERO</span></h1>
+      <p class="subtitle">Battle Royale 2D tactique — Saut en parachute, constructions, véhicules, colis stratégiques &amp; tempête.</p>
+
+      <div class="menu-grid">
+        <label class="field">
+          <span>PSEUDO</span>
+          <input id="playerNameInput" type="text" maxlength="16" value="Soldat" placeholder="Ton pseudo..." />
+        </label>
+
+        <div class="field">
+          <span>MODE</span>
+          <div class="segmented" id="modeSelect">
+            <button type="button" data-mode="solo" class="active">Solo</button>
+            <button type="button" data-mode="duo">Duo (Allié IA)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <span>APPARENCE</span>
+        <div class="skin-picker" id="skinPicker"></div>
+      </div>
+
+      <button id="playBtn" class="btn-primary">
+        <span>DÉPLOYER</span>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M5 12h14M13 5l7 7-7 7" />
+        </svg>
+      </button>
+
+      <div class="controls-legend">
+        <div><kbd>ZQSD</kbd> / <kbd>WASD</kbd> Bouger</div>
+        <div><kbd>Souris</kbd> Viser &amp; Tirer</div>
+        <div><kbd>Clic Droit</kbd> Zoom lunette</div>
+        <div><kbd>Espace</kbd> Sauter / Roulade</div>
+        <div><kbd>F</kbd> Interagir / Véhicule</div>
+        <div><kbd>R</kbd> Recharger</div>
+        <div><kbd>B</kbd> Construire (<kbd>1</kbd> Bois / <kbd>2</kbd> Métal)</div>
+        <div><kbd>G</kbd> Grenade · <kbd>H</kbd> Soin · <kbd>J</kbd> Bouclier</div>
+        <div><kbd>M</kbd> Grande carte</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== HUD EN JEU ===== -->
+  <div id="hud" class="hidden">
+    <!-- Haut gauche: Minimap & POI -->
+    <div class="hud-top-left">
+      <div class="minimap-wrap">
+        <canvas id="minimapCanvas" width="180" height="180"></canvas>
+        <div class="minimap-overlay-info">
+          <span id="poiName">En vol</span>
+          <span id="stormTimer" class="storm-pill">Zone 1 · 0:30</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Haut droite: Compteurs & Kill feed -->
+    <div class="hud-top-right">
+      <div class="counters">
+        <div class="stat-chip"><span class="dot alive"></span><span id="aliveCount">24</span><small>VIVANTS</small></div>
+        <div class="stat-chip"><span class="dot kills"></span><span id="killCount">0</span><small>KILLS</small></div>
+        <button id="muteBtn" class="icon-btn" title="Son">🔊</button>
+      </div>
+      <div id="killFeed" class="kill-feed"></div>
+    </div>
+
+    <!-- Centre haut: Bannière d'événement (drop, zone, airdrop) -->
+    <div id="centerBanner" class="center-banner hidden"></div>
+
+    <!-- Prompt d'action contextuel -->
+    <div id="actionPrompt" class="action-prompt hidden"></div>
+
+    <!-- Bas gauche: Matériaux & Consommables -->
+    <div class="hud-bottom-left">
+      <div class="res-chip">
+        <span class="res-icon wood">🪵</span>
+        <span id="woodCount">60</span>
+      </div>
+      <div class="res-chip">
+        <span class="res-icon metal">🔩</span>
+        <span id="metalCount">30</span>
+      </div>
+      <div class="res-chip clickable" id="btnBuildToggle" title="Construction (B)">
+        <span class="res-icon build">🧱</span>
+        <span id="buildStateLabel">B</span>
+      </div>
+    </div>
+
+    <!-- Bas centre: Santé, Bouclier, Inventaire armes -->
+    <div class="hud-bottom-center">
+      <div class="bars-row">
+        <div class="bar-wrap shield">
+          <div id="shieldBar" class="bar-fill" style="width: 0%"></div>
+          <span class="bar-text">🛡 <b id="shieldVal">0</b></span>
+        </div>
+        <div class="bar-wrap hp">
+          <div id="hpBar" class="bar-fill" style="width: 100%"></div>
+          <span class="bar-text">❤ <b id="hpVal">100</b></span>
+        </div>
+      </div>
+
+      <div id="hotbar" class="hotbar"></div>
+
+      <div class="utility-row">
+        <div class="util-chip" id="healChip"><kbd>H</kbd> <span>🩹 <b id="bandageCount">2</b></span></div>
+        <div class="util-chip" id="medkitChip"><kbd>X</kbd> <span>🧰 <b id="medkitCount">0</b></span></div>
+        <div class="util-chip" id="shieldChip"><kbd>J</kbd> <span>🧪 <b id="potionCount">1</b></span></div>
+        <div class="util-chip" id="fragChip"><kbd>G</kbd> <span>💣 <b id="fragCount">1</b></span></div>
+        <div class="util-chip" id="smokeChip"><kbd>C</kbd> <span>💨 <b id="smokeCount">1</b></span></div>
+      </div>
+    </div>
+
+    <!-- Bas droite: Mode construction / Véhicule -->
+    <div class="hud-bottom-right">
+      <div id="buildPanel" class="build-panel hidden">
+        <div class="bp-title">MODE CONSTRUCTION <kbd>B</kbd></div>
+        <div class="bp-items">
+          <div class="bp-item active" data-mat="wood"><kbd>1</kbd> Mur Bois <small>(10)</small></div>
+          <div class="bp-item" data-mat="metal"><kbd>2</kbd> Mur Métal <small>(15)</small></div>
+        </div>
+        <div class="bp-hint">Clic gauche pour poser · Clic droit pour pivoter</div>
+      </div>
+      <div id="vehiclePanel" class="vehicle-panel hidden">
+        <div class="bp-title">BUGGY TACTIQUE</div>
+        <div class="bar-wrap veh">
+          <div id="vehHpBar" class="bar-fill" style="width: 100%"></div>
+          <span class="bar-text">BLINDAGE <b id="vehHpVal">100%</b></span>
+        </div>
+        <div class="bp-hint"><kbd>F</kbd> Sortir · <kbd>Espace</kbd> Turbo</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== CARTE PLEIN ÉCRAN (M) ===== -->
+  <div id="bigMapOverlay" class="overlay hidden">
+    <div class="bigmap-card">
+      <div class="bigmap-head">
+        <span>CARTE TACTIQUE — ÎLE D'ÉMERAUDE</span>
+        <kbd>M</kbd>
+      </div>
+      <canvas id="bigMapCanvas" width="540" height="540"></canvas>
+    </div>
+  </div>
+
+  <!-- ===== ÉCRAN DE FIN ===== -->
+  <div id="endOverlay" class="overlay hidden">
+    <div class="end-card">
+      <div id="endRank" class="end-rank">#1</div>
+      <h2 id="endTitle" class="end-title">VICTOIRE ROYALE !</h2>
+      <p id="endSubtitle" class="end-subtitle">Tu as survécu à l'île.</p>
+      <div class="end-stats">
+        <div class="end-stat"><b id="statKills">0</b><span>ÉLIMINATIONS</span></div>
+        <div class="end-stat"><b id="statDamage">0</b><span>DÉGÂTS</span></div>
+        <div class="end-stat"><b id="statBuilds">0</b><span>STRUCTURES</span></div>
+        <div class="end-stat"><b id="statTime">0:00</b><span>SURVIE</span></div>
+      </div>
+      <div class="end-actions">
+        <button id="replayBtn" class="btn-primary">REJOUER</button>
+        <button id="menuBtn" class="btn-secondary">MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
