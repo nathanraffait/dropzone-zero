@@ -2,6 +2,7 @@ import { SKINS, WEAPONS, RARITIES } from './config.js';
 import { audio } from './audio.js';
 import { Game } from './game.js';
 import { Renderer } from './renderer.js';
+import { MultiplayerManager } from './multiplayer.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -39,8 +40,20 @@ $('modeSelect').querySelectorAll('button').forEach(btn => {
     $('modeSelect').querySelectorAll('button').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     selectedMode = btn.dataset.mode;
+    $('friendPanel').classList.toggle('hidden', selectedMode !== 'friend');
+    $('netStatus').classList.add('hidden');
   });
 });
+
+function setNetStatus(text) {
+  const el = $('netStatus');
+  if (!text) {
+    el.classList.add('hidden');
+    return;
+  }
+  el.textContent = text;
+  el.classList.remove('hidden');
+}
 
 function showBanner(text, duration = 2.8) {
   const el = $('centerBanner');
@@ -151,28 +164,182 @@ function showEndScreen(stats) {
 
 const game = new Game(updateHUD, showBanner, addKillFeed, showEndScreen);
 const renderer = new Renderer(canvas, minimapCanvas, bigMapCanvas);
+const lobbyOverlay = $('lobbyOverlay');
 
-function startNewMatch() {
+const mp = new MultiplayerManager({
+  onStatus: (msg) => setNetStatus(msg),
+  onFallbackAI: (reason) => {
+    lobbyOverlay.classList.add('hidden');
+    setNetStatus('');
+    launchOfflineMatch('solo');
+    showBanner(reason, 3.8);
+  },
+  onLobbyUpdate: ({ role, roomCode, isPublic, players, countdown }) => {
+    menuOverlay.classList.add('hidden');
+    lobbyOverlay.classList.remove('hidden');
+    $('lobbyBadge').textContent = isPublic ? 'MATCHMAKING EN LIGNE' : 'SALON PRIVÉ AMI';
+    $('lobbyTitle').textContent =
+      players.length > 1
+        ? `${players.length} joueur(s) connecté(s) !`
+        : isPublic
+          ? 'Recherche de joueurs en ligne...'
+          : 'En attente de ton ami...';
+    const showCode = !isPublic && roomCode && roomCode !== 'PUBLIC';
+    $('roomCodeBox').classList.toggle('hidden', !showCode);
+    if (showCode) $('roomCodeVal').textContent = roomCode;
+
+    $('lobbyPlayers').innerHTML = players
+      .map(
+        (p) => `
+        <div class="lobby-player">
+          <span>${escapeHtml(p.name)}</span>
+          <span class="lp-tag">${p.isHost ? '👑 Hôte' : '✓ Prêt'}</span>
+        </div>`
+      )
+      .join('');
+
+    const cdEl = $('lobbyCountdown');
+    if (isPublic && countdown > 0) {
+      cdEl.classList.remove('hidden');
+      cdEl.textContent = `Lancement auto (avec IA pour compléter) dans ${countdown}s...`;
+    } else {
+      cdEl.classList.add('hidden');
+    }
+
+    $('lobbyStartBtn').classList.toggle('hidden', role !== 'host');
+  },
+  onAutoStart: () => launchHostMatch(),
+  onStartMatch: (payload) => {
+    audio.unlock();
+    $('killFeed').innerHTML = '';
+    lobbyOverlay.classList.add('hidden');
+    menuOverlay.classList.add('hidden');
+    endOverlay.classList.add('hidden');
+    hud.classList.remove('hidden');
+    game.startAsClient(payload, mp.myPeerId);
+  },
+  onSnapshot: (snap) => game.applySnapshot(snap),
+  onClientInput: (peerId, input) => game.applyClientInput(peerId, input),
+  onEvent: (ev) => {
+    if (ev?.t === 'kill') {
+      addKillFeed({ killer: ev.killer, victim: ev.victim, weapon: ev.weapon, isMe: false });
+    }
+  },
+});
+game.mp = mp;
+
+function launchOfflineMatch(mode = selectedMode) {
   audio.unlock();
   $('killFeed').innerHTML = '';
+  lobbyOverlay.classList.add('hidden');
   menuOverlay.classList.add('hidden');
   endOverlay.classList.add('hidden');
   hud.classList.remove('hidden');
   game.startMatch({
     name: $('playerNameInput').value,
     skin: selectedSkin,
-    mode: selectedMode,
+    mode,
+    netRole: 'offline',
   });
 }
+
+function launchHostMatch() {
+  audio.unlock();
+  $('killFeed').innerHTML = '';
+  lobbyOverlay.classList.add('hidden');
+  menuOverlay.classList.add('hidden');
+  endOverlay.classList.add('hidden');
+  hud.classList.remove('hidden');
+  const remotePlayers = mp.getRemotePlayers();
+  const sameTeam = selectedMode === 'friend' && $('sameTeamCheck').checked;
+  game.startMatch({
+    name: $('playerNameInput').value,
+    skin: selectedSkin,
+    mode: selectedMode,
+    remotePlayers,
+    sameTeam,
+    netRole: remotePlayers.length > 0 ? 'host' : 'offline',
+    myPeerId: mp.myPeerId,
+  });
+  if (remotePlayers.length === 0) {
+    mp.cleanup();
+    showBanner('Aucun autre joueur trouvé — partie lancée avec des IA !', 3.4);
+  }
+}
+
+function startNewMatch() {
+  setNetStatus('');
+  if (selectedMode === 'online') {
+    mp.startPublicMatchmaking({
+      name: $('playerNameInput').value.trim() || 'Soldat',
+      skinId: selectedSkin.id,
+      waitSeconds: 8,
+    });
+    return;
+  }
+  if (selectedMode === 'friend') {
+    mp.createPrivateRoom({
+      name: $('playerNameInput').value.trim() || 'Soldat',
+      skinId: selectedSkin.id,
+    });
+    return;
+  }
+  mp.cleanup();
+  launchOfflineMatch(selectedMode);
+}
+
+$('createRoomBtn').addEventListener('click', () => {
+  audio.unlock();
+  mp.createPrivateRoom({
+    name: $('playerNameInput').value.trim() || 'Soldat',
+    skinId: selectedSkin.id,
+  });
+});
+
+$('joinRoomBtn').addEventListener('click', () => {
+  audio.unlock();
+  mp.joinPrivateRoom({
+    code: $('joinCodeInput').value,
+    name: $('playerNameInput').value.trim() || 'Soldat',
+    skinId: selectedSkin.id,
+  });
+});
+
+$('copyLinkBtn').addEventListener('click', () => {
+  if (!mp.roomCode) return;
+  const url = `${window.location.origin}${window.location.pathname}?room=${mp.roomCode}`;
+  navigator.clipboard?.writeText(url).catch(() => {});
+  $('copyLinkBtn').textContent = 'Lien copié !';
+  setTimeout(() => ($('copyLinkBtn').textContent = 'Copier le lien'), 1800);
+});
+
+$('lobbyStartBtn').addEventListener('click', launchHostMatch);
+$('lobbyCancelBtn').addEventListener('click', () => {
+  mp.cleanup();
+  lobbyOverlay.classList.add('hidden');
+  menuOverlay.classList.remove('hidden');
+});
 
 $('playBtn').addEventListener('click', startNewMatch);
 $('replayBtn').addEventListener('click', startNewMatch);
 $('menuBtn').addEventListener('click', () => {
+  mp.cleanup();
   endOverlay.classList.add('hidden');
   hud.classList.add('hidden');
+  lobbyOverlay.classList.add('hidden');
   menuOverlay.classList.remove('hidden');
   game.returnToMenu();
 });
+
+// Auto-join room if opened via ?room=XXXX invite link
+const urlRoom = new URLSearchParams(window.location.search).get('room');
+if (urlRoom) {
+  selectedMode = 'friend';
+  $('modeSelect').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.mode === 'friend'));
+  $('friendPanel').classList.remove('hidden');
+  $('joinCodeInput').value = urlRoom.toUpperCase();
+  setNetStatus(`Code d'invitation détecté : ${urlRoom.toUpperCase()} — clique sur "Rejoindre" !`);
+}
 
 $('muteBtn').addEventListener('click', () => {
   const muted = audio.toggleMute();

@@ -46,6 +46,15 @@ export class Game {
     this.airdropTimer = 36;
     this.hudTimer = 0;
 
+    // Multiplayer state
+    this.netRole = 'offline'; // 'offline' | 'host' | 'client'
+    this.mp = null;
+    this.remoteInputs = new Map(); // peerId -> latest input
+    this.myPeerId = null;
+    this.snapTimer = 0;
+    this.inputTimer = 0;
+    this.pendingActions = [];
+
     // Start live background demo skirmish for the menu
     this._spawnDemoBots();
   }
@@ -91,11 +100,15 @@ export class Game {
     this.cam.zoom = 0.8;
   }
 
-  startMatch({ name, skin, mode }) {
+  startMatch({ name, skin, mode, remotePlayers = [], sameTeam = false, netRole = 'offline', myPeerId = null }) {
     audio.unlock();
     this.playerName = name?.trim() || 'Soldat';
     this.playerSkin = skin || SKINS[0];
     this.mode = mode || 'solo';
+    this.netRole = netRole;
+    this.myPeerId = myPeerId;
+    this.remoteInputs.clear();
+    this.pendingActions = [];
 
     this.map = generateMap();
     this.players = [];
@@ -126,7 +139,7 @@ export class Game {
       active: true,
     };
 
-    // Spawn player
+    // Spawn host player
     this.me = createPlayer({
       name: this.playerName,
       skin: this.playerSkin,
@@ -134,10 +147,26 @@ export class Game {
       teamId: 1,
       x: startX, y: startY,
     });
+    this.me.peerId = myPeerId || 'host';
     this.players.push(this.me);
 
-    // Optional Duo AI ally
-    if (this.mode === 'duo') {
+    // Spawn real remote players (if host)
+    for (const rp of remotePlayers) {
+      const rpSkin = SKINS.find(s => s.id === rp.skinId) || SKINS[1];
+      const remoteP = createPlayer({
+        name: rp.name || 'Joueur',
+        skin: rpSkin,
+        isBot: false,
+        teamId: sameTeam ? 1 : undefined,
+        x: startX, y: startY,
+      });
+      remoteP.isRemote = true;
+      remoteP.peerId = rp.id;
+      this.players.push(remoteP);
+    }
+
+    // Optional Duo AI ally (only in offline duo mode)
+    if (this.mode === 'duo' && remotePlayers.length === 0) {
       const ally = createPlayer({
         name: 'Allié-IA',
         skin: SKINS[1],
@@ -149,7 +178,7 @@ export class Game {
       this.players.push(ally);
     }
 
-    // Spawn enemy bots
+    // Fill remaining slots with AI bots up to TOTAL_PLAYERS
     const shuffled = [...BOT_NAMES].sort(() => Math.random() - 0.5);
     let idx = 0;
     while (this.players.length < TOTAL_PLAYERS) {
@@ -168,6 +197,170 @@ export class Game {
     this.cam.y = startY;
     this.cam.zoom = 0.72;
     this.onBanner('APPUIE SUR [ESPACE] POUR SAUTER EN PARACHUTE', 5.0);
+
+    // Notify connected clients with initial map/world start payload
+    if (this.netRole === 'host' && this.mp) {
+      this.mp.broadcastStart({
+        plane: this.plane,
+        storm: this.storm,
+        players: this.players.map(p => ({
+          id: p.id, peerId: p.peerId || null, name: p.name, skinId: p.skin.id,
+          teamId: p.teamId, isBot: p.isBot,
+        })),
+        mapLite: {
+          roads: this.map.roads,
+          bridges: this.map.bridges,
+          buildings: this.map.buildings.map(b => ({
+            id: b.id, x: b.x, y: b.y, w: b.w, h: b.h, floorColor: b.floorColor, roofColor: b.roofColor, roofAlpha: 1,
+          })),
+          obstacles: this.map.obstacles.map(o => ({ ...o })),
+          doors: this.map.doors.map(d => ({ ...d })),
+          trees: this.map.trees.map(t => ({ ...t })),
+          rocks: this.map.rocks.map(r => ({ ...r })),
+          crates: this.map.crates.map(c => ({ ...c })),
+          barrels: this.map.barrels.map(b => ({ ...b })),
+          grassTufts: this.map.grassTufts,
+        },
+      });
+    }
+  }
+
+  startAsClient(payload, myPeerId) {
+    audio.unlock();
+    this.netRole = 'client';
+    this.myPeerId = myPeerId;
+    this.phase = 'playing';
+    this.time = 0;
+    this.showBigMap = false;
+    this.plane = payload.plane;
+    this.storm = payload.storm;
+    this.bullets = [];
+    this.grenades = [];
+    this.particles = [];
+    this.floatTexts = [];
+    this.map = {
+      ...generateMap(),
+      roads: payload.mapLite.roads,
+      bridges: payload.mapLite.bridges,
+      buildings: payload.mapLite.buildings,
+      obstacles: payload.mapLite.obstacles,
+      doors: payload.mapLite.doors,
+      trees: payload.mapLite.trees,
+      rocks: payload.mapLite.rocks,
+      crates: payload.mapLite.crates,
+      barrels: payload.mapLite.barrels,
+      grassTufts: payload.mapLite.grassTufts,
+      loot: [],
+      vehicles: [],
+      airdrops: [],
+      smokeClouds: [],
+      decals: [],
+    };
+    this.players = payload.players.map(info => {
+      const p = createPlayer({
+        name: info.name,
+        skin: SKINS.find(s => s.id === info.skinId) || SKINS[0],
+        isBot: info.isBot,
+        teamId: info.teamId,
+        x: this.plane.x,
+        y: this.plane.y,
+      });
+      p.id = info.id;
+      p.peerId = info.peerId;
+      return p;
+    });
+    this.me = this.players.find(p => p.peerId === myPeerId) || this.players[0];
+    this.cam.x = this.plane.x;
+    this.cam.y = this.plane.y;
+    this.cam.zoom = 0.72;
+    this.onBanner('APPUIE SUR [ESPACE] POUR SAUTER EN PARACHUTE', 5.0);
+  }
+
+  applyClientInput(peerId, input) {
+    if (!input) return;
+    this.remoteInputs.set(peerId, input);
+    const p = this.players.find(pl => pl.peerId === peerId);
+    if (!p || !p.alive) return;
+    if (Array.isArray(input.actions)) {
+      for (const act of input.actions) {
+        if (act.t === 'eject') this.ejectPlayer(p);
+        else if (act.t === 'dash') this.tryDash(p);
+        else if (act.t === 'reload') this.startReload(p);
+        else if (act.t === 'interact') this.interact(p);
+        else if (act.t === 'slot') this.switchSlot(p, act.v);
+        else if (act.t === 'heal') this.startHeal(p, act.v);
+        else if (act.t === 'build') this.tryBuildWallFor(p, act.ang, act.mat);
+        else if (act.t === 'grenade') this.throwGrenade(p, act.kind, act.x, act.y);
+      }
+    }
+  }
+
+  getSnapshot() {
+    return {
+      pl: this.plane ? { x: this.plane.x, y: this.plane.y, a: this.plane.angle, on: this.plane.active } : null,
+      st: {
+        ph: this.storm.phase, s: this.storm.state, t: Math.round(this.storm.timer * 10) / 10,
+        cx: Math.round(this.storm.cx), cy: Math.round(this.storm.cy), r: Math.round(this.storm.radius),
+        nx: Math.round(this.storm.nextCx), ny: Math.round(this.storm.nextCy), nr: Math.round(this.storm.nextRadius),
+      },
+      p: this.players.map(pl => ({
+        i: pl.id, x: Math.round(pl.x), y: Math.round(pl.y), a: Math.round(pl.angle * 100) / 100,
+        hp: Math.round(pl.hp), sh: Math.round(pl.shield), al: pl.alive ? 1 : 0,
+        s: pl.state, alt: Math.round(pl.altitude * 100) / 100,
+        sl: pl.activeSlot, k: pl.kills, vid: pl.vehicleId,
+        w: pl.weapons.map(ww => (ww ? [ww.id, ww.rarity, ww.ammo, ww.reserve] : null)),
+        wd: pl.wood, mt: pl.metal, bd: pl.bandages, mk: pl.medkits, pt: pl.potions, fg: pl.frags, sm: pl.smokes,
+      })),
+      b: this.bullets.map(bb => [Math.round(bb.prevX), Math.round(bb.prevY), Math.round(bb.x), Math.round(bb.y), bb.color, bb.width]),
+      l: this.map.loot.slice(0, 120).map(ll => ({ id: ll.id, x: Math.round(ll.x), y: Math.round(ll.y), k: ll.kind, w: ll.weaponId, r: ll.rarity, a: ll.amount, b: 0 })),
+      v: this.map.vehicles.map(vv => ({ id: vv.id, x: Math.round(vv.x), y: Math.round(vv.y), a: vv.angle, hp: Math.round(vv.hp), m: vv.maxHp, d: vv.destroyed, dr: vv.driverId, c: vv.color })),
+      ad: this.map.airdrops.map(a => ({ id: a.id, x: Math.round(a.x), y: Math.round(a.y), alt: a.altitude, l: a.landed, o: a.opened })),
+    };
+  }
+
+  applySnapshot(snap) {
+    if (!snap || this.netRole !== 'client') return;
+    if (snap.pl && this.plane) {
+      this.plane.x = snap.pl.x; this.plane.y = snap.pl.y;
+      this.plane.angle = snap.pl.a; this.plane.active = snap.pl.on;
+    }
+    if (snap.st) {
+      this.storm.phase = snap.st.ph; this.storm.state = snap.st.s; this.storm.timer = snap.st.t;
+      this.storm.cx = snap.st.cx; this.storm.cy = snap.st.cy; this.storm.radius = snap.st.r;
+      this.storm.nextCx = snap.st.nx; this.storm.nextCy = snap.st.ny; this.storm.nextRadius = snap.st.nr;
+    }
+    if (snap.p) {
+      for (const sp of snap.p) {
+        const pl = this.players.find(x => x.id === sp.i);
+        if (!pl) continue;
+        pl.x = sp.x; pl.y = sp.y; pl.angle = sp.a;
+        pl.hp = sp.hp; pl.shield = sp.sh; pl.alive = !!sp.al;
+        pl.state = sp.s; pl.altitude = sp.alt;
+        pl.activeSlot = sp.sl; pl.kills = sp.k; pl.vehicleId = sp.vid;
+        pl.wood = sp.wd; pl.metal = sp.mt; pl.bandages = sp.bd;
+        pl.medkits = sp.mk; pl.potions = sp.pt; pl.frags = sp.fg; pl.smokes = sp.sm;
+        pl.weapons = sp.w.map(ww => (ww ? { id: ww[0], rarity: ww[1], ammo: ww[2], reserve: ww[3], damage: WEAPONS[ww[0]].damage } : null));
+      }
+      if (this.me && !this.me.alive && this.phase === 'playing') {
+        this.phase = 'ended';
+        this.onEnd({
+          rank: this.getAlivePlayers().length + 1, won: false,
+          kills: this.me.kills, damage: 0, builds: 0, time: Math.floor(this.time),
+        });
+      }
+    }
+    if (snap.b) {
+      this.bullets = snap.b.map(bb => ({ prevX: bb[0], prevY: bb[1], x: bb[2], y: bb[3], color: bb[4], width: bb[5] }));
+    }
+    if (snap.l) {
+      this.map.loot = snap.l.map(ll => ({ id: ll.id, x: ll.x, y: ll.y, kind: ll.k, weaponId: ll.w, rarity: ll.r, amount: ll.a, bob: 0 }));
+    }
+    if (snap.v) {
+      this.map.vehicles = snap.v.map(vv => ({ id: vv.id, x: vv.x, y: vv.y, angle: vv.a, hp: vv.hp, maxHp: vv.m, w: 76, h: 42, destroyed: vv.d, driverId: vv.dr, color: vv.c, hitFlash: 0 }));
+    }
+    if (snap.ad) {
+      this.map.airdrops = snap.ad.map(a => ({ id: a.id, x: a.x, y: a.y, altitude: a.alt, landed: a.l, opened: a.o }));
+    }
   }
 
   returnToMenu() {
@@ -200,6 +393,10 @@ export class Game {
     if (this.phase !== 'playing' || !this.me || !this.me.alive) return;
 
     if (code === 'Space') {
+      if (this.netRole === 'client') {
+        this.pendingActions.push(this.me.state === 'plane' ? { t: 'eject' } : { t: 'dash' });
+        return;
+      }
       if (this.me.state === 'plane') {
         this.ejectPlayer(this.me);
       } else if (this.me.state === 'ground') {
@@ -216,6 +413,27 @@ export class Game {
     }
 
     if (this.me.state !== 'ground') return;
+
+    if (this.netRole === 'client') {
+      if (lower === 'r') this.pendingActions.push({ t: 'reload' });
+      if (lower === 'f' || lower === 'e') this.pendingActions.push({ t: 'interact' });
+      if (lower === 'b') this.toggleBuildMode();
+      if (lower === 'g') this.pendingActions.push({ t: 'grenade', kind: 'frag', x: this.mouse.worldX, y: this.mouse.worldY });
+      if (lower === 'c') this.pendingActions.push({ t: 'grenade', kind: 'smoke', x: this.mouse.worldX, y: this.mouse.worldY });
+      if (lower === 'h') this.pendingActions.push({ t: 'heal', v: 'bandage' });
+      if (lower === 'x') this.pendingActions.push({ t: 'heal', v: 'medkit' });
+      if (lower === 'j') this.pendingActions.push({ t: 'heal', v: 'potion' });
+      if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(code)) {
+        const idx = Number(code.slice(5)) - 1;
+        if (this.me.buildMode) {
+          if (idx === 0) this.me.buildMaterial = 'wood';
+          if (idx === 1) this.me.buildMaterial = 'metal';
+        } else {
+          this.pendingActions.push({ t: 'slot', v: idx });
+        }
+      }
+      return;
+    }
 
     if (lower === 'r') this.startReload(this.me);
     if (lower === 'f' || lower === 'e') this.interact(this.me);
@@ -244,6 +462,17 @@ export class Game {
   onMouseDown(btn) {
     if (this.phase !== 'playing' || !this.me || !this.me.alive) return;
     audio.unlock();
+    if (this.netRole === 'client') {
+      if (btn === 0) {
+        this.mouse.down = true;
+        if (this.me.state === 'plane') this.pendingActions.push({ t: 'eject' });
+        else if (this.me.buildMode) this.pendingActions.push({ t: 'build', ang: this.me.angle + this.me.buildAngleOffset, mat: this.me.buildMaterial });
+      } else if (btn === 2) {
+        this.mouse.rightDown = true;
+        if (this.me.buildMode) this.me.buildAngleOffset += Math.PI / 2;
+      }
+      return;
+    }
     if (btn === 0) {
       this.mouse.down = true;
       if (this.me.state === 'plane') {
@@ -765,6 +994,9 @@ export class Game {
         weapon: weaponName,
         isMe: (attacker && !attacker.isBot) || !target.isBot,
       });
+      if (this.netRole === 'host' && this.mp) {
+        this.mp.broadcastEvent({ t: 'kill', killer: attacker ? attacker.name : 'Tempête', victim: target.name, weapon: weaponName });
+      }
 
       this._checkMatchEnd();
     }
@@ -819,6 +1051,35 @@ export class Game {
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 32);
     if (this.hitmarkerTimer > 0) this.hitmarkerTimer -= dt;
 
+    // Client mode: send input at ~20Hz and let host drive world state
+    if (this.netRole === 'client' && this.phase === 'playing' && this.me) {
+      this.mouse.worldX = this.cam.x + (this.mouse.x - canvasW / 2) / this.cam.zoom;
+      this.mouse.worldY = this.cam.y + (this.mouse.y - canvasH / 2) / this.cam.zoom;
+      if (this.me.state !== 'plane') {
+        this.me.angle = Math.atan2(this.mouse.worldY - this.me.y, this.mouse.worldX - this.me.x);
+      }
+      this.inputTimer -= dt;
+      if (this.inputTimer <= 0) {
+        this.inputTimer = 0.05;
+        let ix = 0, iy = 0;
+        if (this.keys.KeyW || this.keys.KeyZ || this.keys.ArrowUp) iy -= 1;
+        if (this.keys.KeyS || this.keys.KeyDown) iy += 1;
+        if (this.keys.KeyA || this.keys.KeyQ || this.keys.ArrowLeft) ix -= 1;
+        if (this.keys.KeyD || this.keys.ArrowRight) ix += 1;
+        this.mp?.sendInput({
+          ix, iy, ang: this.me.angle, fire: this.mouse.down && !this.me.buildMode,
+          actions: this.pendingActions.splice(0),
+        });
+      }
+      this._updateCamera(dt, canvasW, canvasH);
+      this.hudTimer -= dt;
+      if (this.hudTimer <= 0) {
+        this.hudTimer = 0.08;
+        this.onHUDUpdate(this.getHUDState());
+      }
+      return;
+    }
+
     // Transport plane movement
     if (this.plane && this.plane.active) {
       const step = this.plane.speed * dt;
@@ -852,10 +1113,27 @@ export class Game {
       this._updateHumanInput(dt, canvasW, canvasH);
     }
 
-    // Update bots
+    // Update bots & remote real players (on host)
     for (const p of this.players) {
       if (!p.alive) continue;
-      if (p.isBot) updateBotAI(p, this, dt);
+      if (p.isBot) {
+        updateBotAI(p, this, dt);
+      } else if (p.isRemote && p.peerId) {
+        const inp = this.remoteInputs.get(p.peerId);
+        if (inp) {
+          if (p.state !== 'plane') p.angle = inp.ang || 0;
+          const mag = Math.hypot(inp.ix || 0, inp.iy || 0);
+          const speed = p.state === 'parachute' ? 280 : p.healTimer > 0 ? 110 : 228;
+          if (mag > 0) {
+            p.vx = (inp.ix / mag) * speed;
+            p.vy = (inp.iy / mag) * speed;
+          } else {
+            p.vx = 0; p.vy = 0;
+          }
+          if (p.state === 'ground' && inp.fire) this.tryFireWeapon(p);
+          if (p.state === 'ground') this.tryAutoPickup(p, false);
+        }
+      }
       this._updatePlayerPhysics(p, dt);
     }
 
@@ -907,11 +1185,18 @@ export class Game {
     // Camera follow
     this._updateCamera(dt, canvasW, canvasH);
 
-    // Throttled HUD updates
+    // Throttled HUD updates & host snapshot broadcast
     this.hudTimer -= dt;
     if (this.phase === 'playing' && this.hudTimer <= 0) {
       this.hudTimer = 0.08;
       this.onHUDUpdate(this.getHUDState());
+    }
+    if (this.netRole === 'host' && this.phase === 'playing' && this.mp) {
+      this.snapTimer -= dt;
+      if (this.snapTimer <= 0) {
+        this.snapTimer = 0.06;
+        this.mp.broadcastSnapshot(this.getSnapshot());
+      }
     }
   }
 

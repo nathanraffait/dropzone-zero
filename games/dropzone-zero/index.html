@@ -26,11 +26,28 @@
         <div class="field">
           <span>MODE</span>
           <div class="segmented" id="modeSelect">
-            <button type="button" data-mode="solo" class="active">Solo</button>
-            <button type="button" data-mode="duo">Duo (Allié IA)</button>
+            <button type="button" data-mode="solo" class="active">Solo IA</button>
+            <button type="button" data-mode="duo">Duo IA</button>
+            <button type="button" data-mode="online">En ligne</button>
+            <button type="button" data-mode="friend">Ami</button>
           </div>
         </div>
       </div>
+
+      <!-- Friend room panel (shown when mode === 'friend') -->
+      <div id="friendPanel" class="friend-panel hidden">
+        <div class="friend-row">
+          <button type="button" id="createRoomBtn" class="btn-secondary small">Créer un salon</button>
+          <span class="friend-or">ou</span>
+          <input id="joinCodeInput" type="text" maxlength="7" placeholder="Code (ex: AB12)" class="code-input" />
+          <button type="button" id="joinRoomBtn" class="btn-secondary small">Rejoindre</button>
+        </div>
+        <div id="friendTeamRow" class="friend-team-row">
+          <label><input type="checkbox" id="sameTeamCheck" checked /> Jouer dans la même équipe (Co-op)</label>
+        </div>
+      </div>
+
+      <div id="netStatus" class="net-status hidden"></div>
 
       <div class="field">
         <span>APPARENCE</span>
@@ -156,6 +173,32 @@
         <kbd>M</kbd>
       </div>
       <canvas id="bigMapCanvas" width="540" height="540"></canvas>
+    </div>
+  </div>
+
+  <!-- ===== LOBBY / RECHERCHE DE JOUEURS ===== -->
+  <div id="lobbyOverlay" class="overlay hidden">
+    <div class="lobby-card">
+      <div class="brand-badge" id="lobbyBadge">RECHERCHE DE JOUEURS</div>
+      <h2 id="lobbyTitle" class="lobby-title">En attente de joueurs...</h2>
+      <p id="lobbySubtitle" class="subtitle">Si personne n'est trouvé, la partie démarre automatiquement avec des IA.</p>
+
+      <div id="roomCodeBox" class="room-code-box hidden">
+        <span class="rc-label">CODE DU SALON</span>
+        <div class="rc-row">
+          <strong id="roomCodeVal">----</strong>
+          <button type="button" id="copyLinkBtn" class="btn-secondary small">Copier le lien</button>
+        </div>
+      </div>
+
+      <div id="lobbyPlayers" class="lobby-players"></div>
+
+      <div id="lobbyCountdown" class="lobby-countdown hidden"></div>
+
+      <div class="lobby-actions">
+        <button type="button" id="lobbyStartBtn" class="btn-primary">LANCER (COMPLÉTER AVEC IA)</button>
+        <button type="button" id="lobbyCancelBtn" class="btn-secondary">ANNULER</button>
+      </div>
     </div>
   </div>
 
