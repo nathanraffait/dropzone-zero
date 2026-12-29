@@ -1,6 +1,6 @@
-// Moteur de règles de CAPITAL EMPIRE (100 % JS vanilla, sans dépendance).
+// Moteur de règles de Monopolis / CAPITAL EMPIRE (100 % JS vanilla, sans dépendance).
 
-import { TILES, COUNTRIES, NEWS_CARDS, UNEXPECTED_CARDS, getCountryTiles } from './board.js';
+import { TILES, NEWS_CARDS, UNEXPECTED_CARDS, getCountryTiles } from './board.js';
 
 function shuffle(arr) {
   const copy = [...arr];
@@ -10,6 +10,19 @@ function shuffle(arr) {
   }
   return copy;
 }
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (s) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[s]));
+}
+
+const bName = (name) => `<b>${escapeHtml(name)}</b>`;
+const bCity = (name) => `<span class="log-badge city">${escapeHtml(name)}</span>`;
+const bGain = (txt) => `<span class="log-badge gain">${escapeHtml(txt)}</span>`;
+const bLoss = (txt) => `<span class="log-badge loss">${escapeHtml(txt)}</span>`;
+const bGold = (txt) => `<span class="log-badge gold">${escapeHtml(txt)}</span>`;
+const bTrade = (txt) => `<span class="log-badge trade">${escapeHtml(txt)}</span>`;
 
 export function isOwnableTile(tile) {
   return tile.type === 'city' || tile.type === 'airport' || tile.type === 'utility';
@@ -30,6 +43,7 @@ export class CapitalEmpireGame {
     this.lastCard = null;    // { deck: 'news'|'unexpected', card, playerName }
     this.winnerId = null;
     this.logs = [];
+    this._logSeq = 1;
     this.turnNumber = 1;
   }
 
@@ -67,12 +81,51 @@ export class CapitalEmpireGame {
     this.winnerId = null;
     this.turnNumber = 1;
     this.logs = [];
-    this.log(`Nouvelle partie lancée avec ${this.players.length} joueurs (1 500 M chacun).`);
+    this.log({
+      kind: 'system',
+      icon: '🏁',
+      playerId: null,
+      html: `Partie lancée — <b>${this.players.length} joueurs</b> démarrent avec ${bGold('1 500 M')}.`,
+    });
   }
 
-  log(msg, type = 'info') {
-    this.logs.unshift({ msg, type, turn: this.turnNumber });
-    if (this.logs.length > 45) this.logs.pop();
+  log(entry) {
+    let rec;
+    if (typeof entry === 'string') {
+      rec = {
+        id: this._logSeq++,
+        turn: this.turnNumber,
+        kind: 'info',
+        icon: 'ℹ️',
+        playerId: null,
+        playerColor: '#64748b',
+        html: escapeHtml(entry),
+        replaceKey: null,
+      };
+    } else {
+      const p = entry.playerId !== null && entry.playerId !== undefined ? this.players[entry.playerId] : null;
+      rec = {
+        id: this._logSeq++,
+        turn: this.turnNumber,
+        kind: entry.kind || 'info',
+        icon: entry.icon || 'ℹ️',
+        playerId: entry.playerId ?? null,
+        playerColor: entry.playerColor || (p ? p.color : '#64748b'),
+        html: entry.html || '',
+        replaceKey: entry.replaceKey || null,
+      };
+    }
+
+    if (rec.replaceKey) {
+      const idx = this.logs.findIndex((l) => l.replaceKey === rec.replaceKey);
+      if (idx !== -1) {
+        this.logs[idx] = rec;
+        return;
+      }
+    }
+
+    this.logs.unshift(rec);
+    if (this.logs.length > 50) this.logs.pop();
   }
 
   get currentPlayer() {
@@ -93,6 +146,18 @@ export class CapitalEmpireGame {
       if (prop.ownerId === playerId) out.push(TILES[idx]);
     }
     return out;
+  }
+
+  getTradableTiles(playerId) {
+    return this.getOwnedTiles(playerId).filter((tile) => {
+      const prop = this.properties.get(tile.index);
+      if (!prop || prop.mortgaged) return false;
+      if (tile.type === 'city') {
+        const hasAnyBuilding = getCountryTiles(tile.country).some((t) => this.properties.get(t.index).level > 0);
+        if (hasAnyBuilding) return false;
+      }
+      return true;
+    });
   }
 
   hasMonopoly(playerId, countryId, requireUnmortgaged = true) {
@@ -154,8 +219,13 @@ export class CapitalEmpireGame {
     const player = this.players[playerId];
     player.money -= tile.buildCost;
     prop.level++;
-    const label = prop.level === 5 ? 'un gratte-ciel 🏙️' : `une résidence #${prop.level} 🏠`;
-    this.log(`${player.name} construit ${label} à ${tile.name} (-${tile.buildCost} M).`, 'build');
+    const label = prop.level === 5 ? 'un gratte-ciel' : `résidence #${prop.level}`;
+    this.log({
+      kind: 'build',
+      icon: prop.level === 5 ? '🏙️' : '🏠',
+      playerId: player.id,
+      html: `${bName(player.name)} bâtit ${escapeHtml(label)} à ${bCity(tile.name)} ${bLoss(`-${tile.buildCost} M`)}`,
+    });
     return true;
   }
 
@@ -177,7 +247,12 @@ export class CapitalEmpireGame {
     const refund = Math.floor(tile.buildCost * 0.5);
     prop.level--;
     player.money += refund;
-    this.log(`${player.name} revend un bâtiment à ${tile.name} (+${refund} M).`, 'money');
+    this.log({
+      kind: 'money',
+      icon: '💰',
+      playerId: player.id,
+      html: `${bName(player.name)} revend un bâtiment à ${bCity(tile.name)} ${bGain(`+${refund} M`)}`,
+    });
     return true;
   }
 
@@ -214,7 +289,12 @@ export class CapitalEmpireGame {
       if (player.money < cost) return false;
       player.money -= cost;
       prop.mortgaged = false;
-      this.log(`${player.name} lève l'hypothèque de ${tile.name} (-${cost} M).`, 'money');
+      this.log({
+        kind: 'money',
+        icon: '🔓',
+        playerId: player.id,
+        html: `${bName(player.name)} lève l'hypothèque de ${bCity(tile.name)} ${bLoss(`-${cost} M`)}`,
+      });
       return true;
     }
 
@@ -222,8 +302,154 @@ export class CapitalEmpireGame {
     const value = Math.floor(tile.price * 0.5);
     prop.mortgaged = true;
     player.money += value;
-    this.log(`${player.name} hypothèque ${tile.name} (+${value} M).`, 'money');
+    this.log({
+      kind: 'money',
+      icon: '🏦',
+      playerId: player.id,
+      html: `${bName(player.name)} hypothèque ${bCity(tile.name)} ${bGain(`+${value} M`)}`,
+    });
     return true;
+  }
+
+  // ===== ÉCHANGES & RACHATS =====
+  validateTrade(offer) {
+    if (!offer) return false;
+    const { fromId, toId } = offer;
+    if (fromId === toId) return false;
+    const from = this.players[fromId];
+    const to = this.players[toId];
+    if (!from || !to || from.bankrupt || to.bankrupt) return false;
+
+    const offerTiles = Array.isArray(offer.offerTiles) ? [...new Set(offer.offerTiles)] : [];
+    const askTiles = Array.isArray(offer.askTiles) ? [...new Set(offer.askTiles)] : [];
+    const offerMoney = Math.floor(Number(offer.offerMoney) || 0);
+    const askMoney = Math.floor(Number(offer.askMoney) || 0);
+
+    if (offerMoney < 0 || askMoney < 0) return false;
+    if (offerMoney > from.money || askMoney > to.money) return false;
+    if (offerTiles.length === 0 && askTiles.length === 0 && offerMoney === 0 && askMoney === 0) return false;
+
+    const fromTradable = new Set(this.getTradableTiles(fromId).map((t) => t.index));
+    const toTradable = new Set(this.getTradableTiles(toId).map((t) => t.index));
+    if (!offerTiles.every((idx) => fromTradable.has(idx))) return false;
+    if (!askTiles.every((idx) => toTradable.has(idx))) return false;
+
+    return true;
+  }
+
+  _tileValueFor(playerId, tileIndex, receiving, otherId) {
+    const tile = TILES[tileIndex];
+    let val = tile.price * 1.15;
+
+    if (tile.type === 'city') {
+      const group = getCountryTiles(tile.country);
+      const myOwned = group.filter((t) => this.properties.get(t.index).ownerId === playerId).length;
+      const otherOwned = group.filter((t) => this.properties.get(t.index).ownerId === otherId).length;
+
+      if (receiving) {
+        if (myOwned === group.length - 1) val += tile.price * 0.9;
+        else if (myOwned >= 1) val += tile.price * 0.35;
+      } else {
+        if (myOwned === group.length) val += tile.price * 1.4;
+        if (otherOwned === group.length - 1) val += tile.price * 0.65;
+      }
+    } else if (tile.type === 'airport' || tile.type === 'utility') {
+      const myCount = this.countOwnedByType(playerId, tile.type);
+      val += (receiving ? myCount : Math.max(0, myCount - 1)) * 45;
+    }
+
+    return val;
+  }
+
+  evaluateBotTrade(offer) {
+    if (!this.validateTrade(offer)) {
+      return { accepted: false, reason: 'Offre invalide ou bien indisponible.' };
+    }
+    const { fromId, toId } = offer;
+    const bot = this.players[toId];
+    const offerTiles = [...new Set(offer.offerTiles || [])];
+    const askTiles = [...new Set(offer.askTiles || [])];
+    const offerMoney = Math.floor(Number(offer.offerMoney) || 0);
+    const askMoney = Math.floor(Number(offer.askMoney) || 0);
+
+    let gainValue = offerMoney;
+    let botCompletesMonopoly = false;
+    for (const idx of offerTiles) {
+      const tile = TILES[idx];
+      gainValue += this._tileValueFor(toId, idx, true, fromId);
+      if (tile.type === 'city') {
+        const group = getCountryTiles(tile.country);
+        const myOwnedAfter = group.filter((t) => {
+          const owner = this.properties.get(t.index).ownerId;
+          return owner === toId || offerTiles.includes(t.index);
+        }).length;
+        if (myOwnedAfter === group.length) botCompletesMonopoly = true;
+      }
+    }
+
+    let giveValue = askMoney;
+    for (const idx of askTiles) {
+      giveValue += this._tileValueFor(toId, idx, false, fromId);
+    }
+
+    // Réserve de sécurité si l'IA doit verser du cash
+    if (askMoney > 0 && bot.money - askMoney < 100 && !botCompletesMonopoly) {
+      return {
+        accepted: false,
+        reason: `${bot.name} refuse : cela viderait trop sa trésorerie.`,
+      };
+    }
+
+    if (giveValue > 0 && gainValue >= giveValue * 0.98) {
+      return { accepted: true, reason: `${bot.name} accepte l'échange !` };
+    }
+
+    return {
+      accepted: false,
+      reason: `${bot.name} refuse : offre trop faible, ajoute des M ou une ville intéressante.`,
+    };
+  }
+
+  executeTrade(offer) {
+    if (!this.validateTrade(offer)) return false;
+    const from = this.players[offer.fromId];
+    const to = this.players[offer.toId];
+    const offerTiles = [...new Set(offer.offerTiles || [])];
+    const askTiles = [...new Set(offer.askTiles || [])];
+    const offerMoney = Math.floor(Number(offer.offerMoney) || 0);
+    const askMoney = Math.floor(Number(offer.askMoney) || 0);
+
+    for (const idx of offerTiles) this.properties.get(idx).ownerId = to.id;
+    for (const idx of askTiles) this.properties.get(idx).ownerId = from.id;
+
+    from.money = from.money - offerMoney + askMoney;
+    to.money = to.money - askMoney + offerMoney;
+
+    const formatSide = (tileIds, money) => {
+      const parts = tileIds.map((id) => bCity(TILES[id].shortName || TILES[id].name));
+      if (money > 0) parts.push(bGold(`${money} M`));
+      return parts.length ? parts.join(' + ') : 'rien';
+    };
+
+    this.log({
+      kind: 'trade',
+      icon: '🤝',
+      playerId: from.id,
+      html: `${bTrade('Échange')} ${bName(from.name)} (${formatSide(offerTiles, offerMoney)}) ⇄ ${bName(to.name)} (${formatSide(askTiles, askMoney)})`,
+    });
+    return true;
+  }
+
+  logTradeRefused(fromId, toId, reason = '') {
+    const from = this.players[fromId];
+    const to = this.players[toId];
+    if (!from || !to) return;
+    this.log({
+      kind: 'trade',
+      icon: '🤝',
+      playerId: to.id,
+      html: `${bName(to.name)} refuse l'échange de ${bName(from.name)}${reason ? ` — ${escapeHtml(reason)}` : '.'}`,
+    });
   }
 
   // ===== DOUANE / CONTRÔLE =====
@@ -233,7 +459,12 @@ export class CapitalEmpireGame {
     player.customsTurns = 0;
     this.lastRolledDouble = false;
     this.doublesCount = 0;
-    this.log(`${player.name} est envoyé en Contrôle Douanier !`, 'alert');
+    this.log({
+      kind: 'alert',
+      icon: '🛂',
+      playerId: player.id,
+      html: `${bName(player.name)} est envoyé en ${bLoss('Contrôle Douanier')}`,
+    });
     this.phase = 'await_end';
   }
 
@@ -244,7 +475,12 @@ export class CapitalEmpireGame {
     player.money -= 50;
     player.inCustoms = false;
     player.customsTurns = 0;
-    this.log(`${player.name} paie 50 M et quitte le Contrôle Douanier.`, 'money');
+    this.log({
+      kind: 'money',
+      icon: '🛂',
+      playerId: player.id,
+      html: `${bName(player.name)} quitte la Douane ${bLoss('-50 M')}`,
+    });
     return true;
   }
 
@@ -254,7 +490,12 @@ export class CapitalEmpireGame {
     player.customsPasses--;
     player.inCustoms = false;
     player.customsTurns = 0;
-    this.log(`${player.name} utilise un Laissez-passer et quitte la Douane.`, 'good');
+    this.log({
+      kind: 'good',
+      icon: '🎫',
+      playerId: player.id,
+      html: `${bName(player.name)} utilise un ${bGold('Laissez-passer')} à la Douane`,
+    });
     return true;
   }
 
@@ -272,13 +513,23 @@ export class CapitalEmpireGame {
       if (isDouble) {
         player.inCustoms = false;
         player.customsTurns = 0;
-        this.lastRolledDouble = false; // Sortie sur double = pas de lancer bonus
-        this.log(`${player.name} fait un double (${d1}-${d2}) et sort de la Douane !`, 'good');
+        this.lastRolledDouble = false;
+        this.log({
+          kind: 'good',
+          icon: '🎲',
+          playerId: player.id,
+          html: `${bName(player.name)} fait ${bGold(`${d1}-${d2}`)} et sort de la Douane !`,
+        });
         this._movePlayerBy(player, sum);
       } else {
         player.customsTurns++;
         if (player.customsTurns >= 3) {
-          this.log(`${player.name} rate son 3e essai (${d1}-${d2}) et doit payer 50 M.`, 'alert');
+          this.log({
+            kind: 'alert',
+            icon: '🛂',
+            playerId: player.id,
+            html: `${bName(player.name)} rate son 3e essai (${d1}-${d2}) ${bLoss('-50 M')}`,
+          });
           player.inCustoms = false;
           player.customsTurns = 0;
           this.lastRolledDouble = false;
@@ -288,7 +539,12 @@ export class CapitalEmpireGame {
           this._movePlayerBy(player, sum);
         } else {
           this.lastRolledDouble = false;
-          this.log(`${player.name} fait ${d1}-${d2} et reste en Douane (${player.customsTurns}/3).`, 'info');
+          this.log({
+            kind: 'info',
+            icon: '🛂',
+            playerId: player.id,
+            html: `${bName(player.name)} fait ${d1}-${d2} — bloqué en Douane (${player.customsTurns}/3)`,
+          });
           this.phase = 'await_end';
         }
       }
@@ -299,15 +555,30 @@ export class CapitalEmpireGame {
       this.doublesCount++;
       this.lastRolledDouble = true;
       if (this.doublesCount >= 3) {
-        this.log(`${player.name} enchaîne 3 doubles (${d1}-${d2}) !`, 'alert');
+        this.log({
+          kind: 'alert',
+          icon: '🚨',
+          playerId: player.id,
+          html: `${bName(player.name)} enchaîne 3 doubles (${d1}-${d2}) !`,
+        });
         this.sendToCustoms(player);
         return { d1, d2, sum, isDouble };
       }
-      this.log(`${player.name} lance ${d1} + ${d2} = ${sum} (Double !).`, 'good');
+      this.log({
+        kind: 'good',
+        icon: '🎲',
+        playerId: player.id,
+        html: `${bName(player.name)} lance <b>${d1} + ${d2} = ${sum}</b> ${bGold('Double !')}`,
+      });
     } else {
       this.doublesCount = 0;
       this.lastRolledDouble = false;
-      this.log(`${player.name} lance ${d1} + ${d2} = ${sum}.`, 'info');
+      this.log({
+        kind: 'info',
+        icon: '🎲',
+        playerId: player.id,
+        html: `${bName(player.name)} lance <b>${d1} + ${d2} = ${sum}</b>`,
+      });
     }
 
     this._movePlayerBy(player, sum);
@@ -320,7 +591,12 @@ export class CapitalEmpireGame {
     if (newPos < 0) newPos += 40;
     if (steps > 0 && newPos < oldPos) {
       player.money += 200;
-      this.log(`${player.name} passe par le Départ (+200 M).`, 'good');
+      this.log({
+        kind: 'good',
+        icon: '🏁',
+        playerId: player.id,
+        html: `${bName(player.name)} passe par le Départ ${bGain('+200 M')}`,
+      });
     }
     player.position = newPos;
     this.resolveTile(player, newPos);
@@ -330,7 +606,12 @@ export class CapitalEmpireGame {
     const oldPos = player.position;
     if (passStart && (target < oldPos || target === 0)) {
       player.money += 200;
-      this.log(`${player.name} passe par le Départ (+200 M).`, 'good');
+      this.log({
+        kind: 'good',
+        icon: '🏁',
+        playerId: player.id,
+        html: `${bName(player.name)} passe par le Départ ${bGain('+200 M')}`,
+      });
     }
     player.position = target;
     this.resolveTile(player, target);
@@ -344,22 +625,43 @@ export class CapitalEmpireGame {
       const prop = this.properties.get(tileIndex);
       if (prop.ownerId === null) {
         this.phase = 'await_buy';
-        this.log(`${player.name} arrive à ${tile.name} (disponible à ${tile.price} M).`, 'info');
+        this.log({
+          kind: 'info',
+          icon: '📍',
+          playerId: player.id,
+          replaceKey: `arrive_${this.turnNumber}_${player.id}_${tileIndex}`,
+          html: `${bName(player.name)} découvre ${bCity(tile.name)} (${bGold(`${tile.price} M`)})`,
+        });
         return;
       }
       if (prop.ownerId === player.id) {
-        this.log(`${player.name} arrive sur sa propriété ${tile.name}.`, 'info');
+        this.log({
+          kind: 'info',
+          icon: '🏡',
+          playerId: player.id,
+          html: `${bName(player.name)} rentre chez lui à ${bCity(tile.name)}`,
+        });
         this.phase = 'await_end';
         return;
       }
       if (prop.mortgaged) {
-        this.log(`${tile.name} est hypothéquée : aucun loyer à payer.`, 'info');
+        this.log({
+          kind: 'info',
+          icon: '🏦',
+          playerId: player.id,
+          html: `${bCity(tile.name)} est hypothéquée — aucun loyer.`,
+        });
         this.phase = 'await_end';
         return;
       }
       const owner = this.players[prop.ownerId];
       const rent = this.calculateRent(tileIndex, this.dice[0] + this.dice[1]);
-      this.log(`${player.name} doit ${rent} M de loyer à ${owner.name} (${tile.name}).`, 'alert');
+      this.log({
+        kind: 'alert',
+        icon: '💸',
+        playerId: player.id,
+        html: `${bName(player.name)} paie ${bLoss(`-${rent} M`)} à ${bName(owner.name)} (${bCity(tile.name)})`,
+      });
       if (this._chargePlayer(player, rent, owner.id, `Loyer ${tile.name}`)) {
         this.phase = 'await_end';
       }
@@ -367,7 +669,12 @@ export class CapitalEmpireGame {
     }
 
     if (tile.type === 'tax') {
-      this.log(`${player.name} paie ${tile.amount} M (${tile.name}).`, 'alert');
+      this.log({
+        kind: 'alert',
+        icon: '🧾',
+        playerId: player.id,
+        html: `${bName(player.name)} règle ${bCity(tile.name)} ${bLoss(`-${tile.amount} M`)}`,
+      });
       if (this._chargePlayer(player, tile.amount, null, tile.name)) {
         this.phase = 'await_end';
       }
@@ -385,9 +692,19 @@ export class CapitalEmpireGame {
     }
 
     if (tile.type === 'freezone') {
-      this.log(`${player.name} se repose en Zone Franche.`, 'info');
+      this.log({
+        kind: 'info',
+        icon: '🌴',
+        playerId: player.id,
+        html: `${bName(player.name)} souffle en Zone Franche.`,
+      });
     } else if (tile.type === 'customs') {
-      this.log(`${player.name} est en simple visite à la Douane.`, 'info');
+      this.log({
+        kind: 'info',
+        icon: '🛂',
+        playerId: player.id,
+        html: `${bName(player.name)} passe en simple visite à la Douane.`,
+      });
     }
     this.phase = 'await_end';
   }
@@ -397,7 +714,12 @@ export class CapitalEmpireGame {
     const card = deck.shift();
     deck.push(card);
     this.lastCard = { deck: deckType, card, playerName: player.name };
-    this.log(`Carte ${deckType === 'news' ? 'Actualité Mondiale' : 'Imprévu'} — ${card.title} : ${card.text}`, 'card');
+    this.log({
+      kind: 'card',
+      icon: deckType === 'news' ? '🌐' : '⚡',
+      playerId: player.id,
+      html: `${bName(player.name)} tire ${bGold(card.title)} — ${escapeHtml(card.text)}`,
+    });
 
     const ef = card.effect;
     if (ef.type === 'money') {
@@ -476,7 +798,13 @@ export class CapitalEmpireGame {
     if (!prop || prop.ownerId !== null || player.money < tile.price) return false;
     player.money -= tile.price;
     prop.ownerId = player.id;
-    this.log(`${player.name} achète ${tile.name} pour ${tile.price} M !`, 'good');
+    this.log({
+      kind: 'good',
+      icon: '🏷️',
+      playerId: player.id,
+      replaceKey: `arrive_${this.turnNumber}_${player.id}_${tile.index}`,
+      html: `${bName(player.name)} achète ${bCity(tile.name)} ${bGain(`-${tile.price} M`)}`,
+    });
     this.phase = 'await_end';
     return true;
   }
@@ -484,7 +812,14 @@ export class CapitalEmpireGame {
   declineBuy() {
     if (this.phase !== 'await_buy') return false;
     const player = this.currentPlayer;
-    this.log(`${player.name} choisit de ne pas acheter ${TILES[player.position].name}.`, 'info');
+    const tile = TILES[player.position];
+    this.log({
+      kind: 'info',
+      icon: '⏭️',
+      playerId: player.id,
+      replaceKey: `arrive_${this.turnNumber}_${player.id}_${tile.index}`,
+      html: `${bName(player.name)} passe son tour sur ${bCity(tile.name)}.`,
+    });
     this.phase = 'await_end';
     return true;
   }
@@ -512,7 +847,12 @@ export class CapitalEmpireGame {
     if (this.pendingDebt.creditorId !== null) {
       this.players[this.pendingDebt.creditorId].money += this.pendingDebt.amount;
     }
-    this.log(`${player.name} règle sa dette de ${this.pendingDebt.amount} M (${this.pendingDebt.reason}).`, 'money');
+    this.log({
+      kind: 'money',
+      icon: '✅',
+      playerId: player.id,
+      html: `${bName(player.name)} règle sa dette ${bLoss(`-${this.pendingDebt.amount} M`)} (${escapeHtml(this.pendingDebt.reason)})`,
+    });
     this.pendingDebt = null;
     this.phase = 'await_end';
     return true;
@@ -533,7 +873,12 @@ export class CapitalEmpireGame {
           prop.level = 0;
         }
       }
-      this.log(`${player.name} est en FAILLITE ! Ses biens vont à ${creditor.name}.`, 'alert');
+      this.log({
+        kind: 'alert',
+        icon: '💥',
+        playerId: player.id,
+        html: `${bName(player.name)} fait ${bLoss('FAILLITE')} — biens cédés à ${bName(creditor.name)}`,
+      });
     } else {
       for (const prop of this.properties.values()) {
         if (prop.ownerId === player.id) {
@@ -542,7 +887,12 @@ export class CapitalEmpireGame {
           prop.mortgaged = false;
         }
       }
-      this.log(`${player.name} est en FAILLITE ! Ses biens retournent à la banque.`, 'alert');
+      this.log({
+        kind: 'alert',
+        icon: '💥',
+        playerId: player.id,
+        html: `${bName(player.name)} fait ${bLoss('FAILLITE')} — biens rendus à la banque`,
+      });
     }
 
     player.money = 0;
@@ -556,7 +906,14 @@ export class CapitalEmpireGame {
     if (alive.length <= 1) {
       this.winnerId = alive[0]?.id ?? null;
       this.phase = 'game_over';
-      if (alive[0]) this.log(`🏆 ${alive[0].name} remporte CAPITAL EMPIRE !`, 'good');
+      if (alive[0]) {
+        this.log({
+          kind: 'good',
+          icon: '🏆',
+          playerId: alive[0].id,
+          html: `${bName(alive[0].name)} remporte ${bGold('Monopolis')} !`,
+        });
+      }
       return true;
     }
 
@@ -569,7 +926,12 @@ export class CapitalEmpireGame {
     const player = this.currentPlayer;
     if (this.lastRolledDouble && !player.inCustoms && !player.bankrupt) {
       this.phase = 'await_roll';
-      this.log(`${player.name} rejoue grâce à son double !`, 'good');
+      this.log({
+        kind: 'good',
+        icon: '🎲',
+        playerId: player.id,
+        html: `${bName(player.name)} rejoue grâce au ${bGold('Double !')}`,
+      });
       return true;
     }
     this._advanceToNextPlayer();
@@ -590,14 +952,12 @@ export class CapitalEmpireGame {
 
   // ===== IA DES BOTS =====
   _botTryResolveDebt(bot) {
-    // 1. Vendre les bâtiments
     let guard = 0;
     while (bot.money < this.pendingDebt.amount && guard++ < 40) {
       const sellable = this.getOwnedTiles(bot.id).find((t) => this.canSellBuilding(bot.id, t.index));
       if (!sellable) break;
       this.sellBuilding(bot.id, sellable.index);
     }
-    // 2. Hypothéquer les propriétés les moins rentables
     while (bot.money < this.pendingDebt.amount && guard++ < 80) {
       const mort = this.getOwnedTiles(bot.id)
         .filter((t) => this.canMortgage(bot.id, t.index))
@@ -613,14 +973,12 @@ export class CapitalEmpireGame {
   }
 
   botManagePortfolio(bot) {
-    // Lever hypothèques si trésorerie confortable
     for (const tile of this.getOwnedTiles(bot.id)) {
       const cost = Math.round(tile.price * 0.55);
       if (this.canUnmortgage(bot.id, tile.index) && bot.money - cost > 420) {
         this.toggleMortgage(bot.id, tile.index);
       }
     }
-    // Construire sur les monopoles en gardant une réserve de sécurité
     let built = 0;
     while (built < 4) {
       const buildable = this.getOwnedTiles(bot.id)

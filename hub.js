@@ -17,9 +17,9 @@ const GAMES = [
   },
   {
     id: 'capital-empire',
-    title: 'CAPITAL EMPIRE',
+    title: 'Monopolis',
     description:
-      "Jeu de plateau stratégique : achète des villes du monde entier, bâtis des gratte-ciel, gère tes loyers et mène tes adversaires à la faillite.",
+      "Capital Empire — Jeu de plateau stratégique : achète des villes du monde entier, bâtis des gratte-ciel, négocie tes échanges et mène tes adversaires à la faillite.",
     url: './games/capital-empire/index.html',
     status: 'live',
     categories: ['arcade'],
@@ -82,7 +82,7 @@ function renderThumb(game) {
             <rect x="70" y="14" width="12" height="22" rx="2" fill="#38bdf8"/>
             <rect x="86" y="20" width="10" height="16" rx="2" fill="#4ade80"/>
           </svg>
-          <div class="dz-art-title">CAPITAL <span>EMPIRE</span></div>
+          <div class="dz-art-title">MONO<span>POLIS</span></div>
         </div>
       </div>
     `;

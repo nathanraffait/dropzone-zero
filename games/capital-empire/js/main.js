@@ -1,5 +1,5 @@
 import { TILES, COUNTRIES, PLAYER_PRESETS } from './board.js';
-import { CapitalEmpireGame, isOwnableTile } from './game.js';
+import { CapitalEmpireGame, isOwnableTile } from './game.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 
@@ -11,6 +11,17 @@ let selectedTileIdx = 1;
 let isRolling = false;
 let botTimer = null;
 let cardAutoCloseTimer = null;
+
+// État de négociation / échange
+let tradeState = {
+  fromId: null,
+  toId: null,
+  offerTiles: [],
+  askTiles: [],
+  offerMoney: 0,
+  askMoney: 0,
+};
+let pendingHumanOffer = null;
 
 // ===== SETUP SCREEN =====
 function renderPlayerInputs() {
@@ -283,10 +294,16 @@ function renderCenterConsole() {
     }));
   }
 
-  // Logs
+  // Logs (flux d'activité moderne en cartes sans-serif)
   const logList = $('logList');
   logList.innerHTML = game.logs
-    .map((l) => `<div class="log-entry ${l.type}">${l.msg}</div>`)
+    .map(
+      (l) => `
+      <div class="log-entry ${l.kind}" style="--log-color:${l.playerColor || '#64748b'}">
+        <span class="log-ico">${l.icon}</span>
+        <span class="log-body">${l.html}</span>
+      </div>`
+    )
     .join('');
 }
 
@@ -342,6 +359,13 @@ function renderSidePanel() {
       });
       ownedWrap.appendChild(chip);
     }
+  }
+
+  // Bouton Négocier / Échanger
+  const tradeBtn = $('openTradeBtn');
+  if (tradeBtn) {
+    const others = game.getActivePlayers().filter((p) => cur && p.id !== cur.id);
+    tradeBtn.disabled = !cur || cur.isBot || game.phase === 'game_over' || others.length === 0;
   }
 
   renderInspector();
@@ -527,6 +551,193 @@ function scheduleBotIfNeeded(delay = 650) {
     }
   }, delay);
 }
+
+// ===== NÉGOCIATION & ÉCHANGES =====
+function openTradeModal() {
+  const cur = game.currentPlayer;
+  if (!cur || cur.isBot || game.phase === 'game_over') return;
+  const others = game.getActivePlayers().filter((p) => p.id !== cur.id);
+  if (others.length === 0) return;
+
+  tradeState = {
+    fromId: cur.id,
+    toId: others[0].id,
+    offerTiles: [],
+    askTiles: [],
+    offerMoney: 0,
+    askMoney: 0,
+  };
+
+  $('tradeFromName').textContent = `${cur.icon} ${cur.name} (${cur.money} M)`;
+  const targetSel = $('tradeTargetSelect');
+  targetSel.innerHTML = others
+    .map((p) => `<option value="${p.id}">${p.icon} ${p.name}${p.isBot ? ' (IA)' : ''} (${p.money} M)</option>`)
+    .join('');
+
+  $('tradeFeedback').classList.add('hidden');
+  $('tradeFeedback').textContent = '';
+  syncTradeControls();
+  renderTradeLists();
+  $('tradeModal').classList.remove('hidden');
+}
+
+function syncTradeControls() {
+  const from = game.players[tradeState.fromId];
+  const to = game.players[tradeState.toId];
+  if (!from || !to) return;
+
+  tradeState.offerMoney = Math.max(0, Math.min(from.money, Math.floor(tradeState.offerMoney || 0)));
+  tradeState.askMoney = Math.max(0, Math.min(to.money, Math.floor(tradeState.askMoney || 0)));
+
+  $('tradeOfferMoneyRange').max = String(from.money);
+  $('tradeOfferMoneyRange').value = String(tradeState.offerMoney);
+  $('tradeOfferMoneyNum').max = String(from.money);
+  $('tradeOfferMoneyNum').value = String(tradeState.offerMoney);
+
+  $('tradeAskMoneyRange').max = String(to.money);
+  $('tradeAskMoneyRange').value = String(tradeState.askMoney);
+  $('tradeAskMoneyNum').max = String(to.money);
+  $('tradeAskMoneyNum').value = String(tradeState.askMoney);
+
+  $('tradeOfferTotal').textContent = `${tradeState.offerTiles.length} bien${tradeState.offerTiles.length > 1 ? 's' : ''} · ${tradeState.offerMoney} M`;
+  $('tradeAskTotal').textContent = `${tradeState.askTiles.length} bien${tradeState.askTiles.length > 1 ? 's' : ''} · ${tradeState.askMoney} M`;
+
+  const hasContent =
+    tradeState.offerTiles.length > 0 ||
+    tradeState.askTiles.length > 0 ||
+    tradeState.offerMoney > 0 ||
+    tradeState.askMoney > 0;
+  $('submitTradeBtn').disabled = !hasContent;
+}
+
+function renderTradeTileColumn(wrapId, playerId, selectedArr) {
+  const wrap = $(wrapId);
+  const tiles = game.getTradableTiles(playerId);
+  wrap.innerHTML = '';
+  if (tiles.length === 0) {
+    wrap.innerHTML = `<span class="muted-xs">Aucun bien échangeable.</span>`;
+    return;
+  }
+  for (const t of tiles) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `trade-tile-chip ${selectedArr.includes(t.index) ? 'selected' : ''}`;
+    btn.style.borderLeftColor = t.country ? COUNTRIES[t.country].color : t.type === 'airport' ? '#0284c7' : '#7c3aed';
+    btn.textContent = `${t.shortName || t.name} (${t.price} M)`;
+    btn.addEventListener('click', () => {
+      const i = selectedArr.indexOf(t.index);
+      if (i === -1) selectedArr.push(t.index);
+      else selectedArr.splice(i, 1);
+      btn.classList.toggle('selected');
+      syncTradeControls();
+    });
+    wrap.appendChild(btn);
+  }
+}
+
+function renderTradeLists() {
+  renderTradeTileColumn('tradeOfferTiles', tradeState.fromId, tradeState.offerTiles);
+  renderTradeTileColumn('tradeAskTiles', tradeState.toId, tradeState.askTiles);
+}
+
+function closeTradeModal() {
+  $('tradeModal').classList.add('hidden');
+}
+
+function describeOfferList(tileIds, money) {
+  const parts = tileIds.map((idx) => `${TILES[idx].name} (${TILES[idx].price} M)`);
+  if (money > 0) parts.push(`${money} M`);
+  return parts.length ? parts.join('<br/>') : '<span class="muted-xs">Rien</span>';
+}
+
+$('openTradeBtn').addEventListener('click', openTradeModal);
+$('closeTradeXBtn').addEventListener('click', closeTradeModal);
+$('cancelTradeBtn').addEventListener('click', closeTradeModal);
+
+$('tradeTargetSelect').addEventListener('change', (e) => {
+  tradeState.toId = Number(e.target.value);
+  tradeState.askTiles = [];
+  tradeState.askMoney = 0;
+  $('tradeFeedback').classList.add('hidden');
+  syncTradeControls();
+  renderTradeLists();
+});
+
+const bindMoneyPair = (rangeId, numId, key) => {
+  $(rangeId).addEventListener('input', (e) => {
+    tradeState[key] = Number(e.target.value) || 0;
+    syncTradeControls();
+  });
+  $(numId).addEventListener('input', (e) => {
+    tradeState[key] = Number(e.target.value) || 0;
+    syncTradeControls();
+  });
+};
+bindMoneyPair('tradeOfferMoneyRange', 'tradeOfferMoneyNum', 'offerMoney');
+bindMoneyPair('tradeAskMoneyRange', 'tradeAskMoneyNum', 'askMoney');
+
+$('submitTradeBtn').addEventListener('click', () => {
+  const offer = {
+    fromId: tradeState.fromId,
+    toId: tradeState.toId,
+    offerTiles: [...tradeState.offerTiles],
+    askTiles: [...tradeState.askTiles],
+    offerMoney: tradeState.offerMoney,
+    askMoney: tradeState.askMoney,
+  };
+  const target = game.players[offer.toId];
+  const from = game.players[offer.fromId];
+  if (!target || !from) return;
+
+  if (target.isBot) {
+    const res = game.evaluateBotTrade(offer);
+    if (res.accepted) {
+      game.executeTrade(offer);
+      closeTradeModal();
+      renderAll();
+    } else {
+      game.logTradeRefused(offer.fromId, offer.toId, res.reason);
+      $('tradeFeedback').textContent = res.reason;
+      $('tradeFeedback').classList.remove('hidden');
+      renderCenterConsole();
+    }
+    return;
+  }
+
+  // Joueur humain local -> afficher la modale Accepter / Refuser
+  pendingHumanOffer = offer;
+  closeTradeModal();
+  $('confirmTradeTitle').textContent = `${target.icon} ${target.name}, acceptes-tu l'offre de ${from.name} ?`;
+  $('confirmTradeSummary').innerHTML = `
+    <div class="confirm-col">
+      <strong>${from.name.toUpperCase()} DONNE</strong>
+      ${describeOfferList(offer.offerTiles, offer.offerMoney)}
+    </div>
+    <div class="confirm-col">
+      <strong>${target.name.toUpperCase()} DONNE</strong>
+      ${describeOfferList(offer.askTiles, offer.askMoney)}
+    </div>
+  `;
+  $('tradeConfirmModal').classList.remove('hidden');
+});
+
+$('acceptTradeBtn').addEventListener('click', () => {
+  if (pendingHumanOffer) {
+    game.executeTrade(pendingHumanOffer);
+    pendingHumanOffer = null;
+  }
+  $('tradeConfirmModal').classList.add('hidden');
+  renderAll();
+});
+
+$('refuseTradeBtn').addEventListener('click', () => {
+  if (pendingHumanOffer) {
+    game.logTradeRefused(pendingHumanOffer.fromId, pendingHumanOffer.toId);
+    pendingHumanOffer = null;
+  }
+  $('tradeConfirmModal').classList.add('hidden');
+  renderAll();
+});
 
 // ===== END SCREEN =====
 function checkGameOver() {

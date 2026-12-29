@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CAPITAL EMPIRE — Jeu de Plateau Stratégique</title>
-  <link rel="stylesheet" href="styles.css" />
+  <title>Monopolis — Capital Empire</title>
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -110,9 +110,87 @@
           <span id="ownedCount" class="muted-xs">0</span>
         </div>
         <div id="ownedChips" class="owned-chips"></div>
+        <button type="button" id="openTradeBtn" class="btn-trade">
+          <span>🤝 Négocier / Échanger</span>
+        </button>
       </div>
     </aside>
   </main>
+
+  <!-- ===== MODALE NÉGOCIATION / ÉCHANGE ===== -->
+  <div id="tradeModal" class="overlay hidden">
+    <div class="trade-card">
+      <div class="trade-head">
+        <div>
+          <div class="brand-badge">MARCHÉ &amp; RACHATS</div>
+          <h2 class="trade-title">Négocier un échange</h2>
+        </div>
+        <button type="button" id="closeTradeXBtn" class="btn-ghost-sm" aria-label="Fermer">✕</button>
+      </div>
+
+      <div class="trade-grid">
+        <div class="trade-col">
+          <div class="trade-col-head">
+            <span>TON OFFRE</span>
+            <strong id="tradeFromName">Joueur</strong>
+          </div>
+          <div class="trade-money-box">
+            <div class="trade-money-top">
+              <span>Montant offert</span>
+              <div class="trade-money-input-wrap">
+                <input id="tradeOfferMoneyNum" type="number" min="0" value="0" />
+                <span>M</span>
+              </div>
+            </div>
+            <input id="tradeOfferMoneyRange" type="range" min="0" max="0" value="0" step="10" />
+          </div>
+          <div class="trade-sub-label">Tes biens échangeables (sans bâtiments ni hypothèque)</div>
+          <div id="tradeOfferTiles" class="trade-list"></div>
+          <div id="tradeOfferTotal" class="trade-summary-pill">0 bien · 0 M</div>
+        </div>
+
+        <div class="trade-col">
+          <div class="trade-col-head">
+            <span>TU DEMANDES</span>
+            <select id="tradeTargetSelect" class="trade-select"></select>
+          </div>
+          <div class="trade-money-box">
+            <div class="trade-money-top">
+              <span>Montant demandé</span>
+              <div class="trade-money-input-wrap">
+                <input id="tradeAskMoneyNum" type="number" min="0" value="0" />
+                <span>M</span>
+              </div>
+            </div>
+            <input id="tradeAskMoneyRange" type="range" min="0" max="0" value="0" step="10" />
+          </div>
+          <div class="trade-sub-label">Ses biens échangeables</div>
+          <div id="tradeAskTiles" class="trade-list"></div>
+          <div id="tradeAskTotal" class="trade-summary-pill">0 bien · 0 M</div>
+        </div>
+      </div>
+
+      <div id="tradeFeedback" class="trade-feedback hidden"></div>
+
+      <div class="trade-actions">
+        <button type="button" id="submitTradeBtn" class="btn-primary">Envoyer l'offre</button>
+        <button type="button" id="cancelTradeBtn" class="btn-secondary">Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MODALE CONFIRMATION ÉCHANGE (JOUEUR LOCAL) ===== -->
+  <div id="tradeConfirmModal" class="overlay hidden">
+    <div class="trade-confirm-card">
+      <div class="brand-badge">OFFRE REÇUE</div>
+      <h2 id="confirmTradeTitle" class="event-title">Échange proposé</h2>
+      <div id="confirmTradeSummary" class="confirm-trade-grid"></div>
+      <div class="trade-actions">
+        <button type="button" id="acceptTradeBtn" class="btn-primary">Accepter l'échange</button>
+        <button type="button" id="refuseTradeBtn" class="btn-danger">Refuser</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ===== MODALE CARTE ÉVÉNEMENT ===== -->
   <div id="cardModal" class="overlay hidden">
@@ -142,6 +220,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>
