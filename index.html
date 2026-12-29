@@ -1,80 +1,147 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>jmefaischier — Hub de Jeux Web</title>
+  <title>jmefaischier — Hub de Jeux Fun &amp; Gratuits</title>
   <link rel="stylesheet" href="hub.css" />
 </head>
 <body>
-  <div class="bg-grid" aria-hidden="true"></div>
-  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
-  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+  <!-- Colorful animated ambient blobs (Apple-style soft background) -->
+  <div class="ambient" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+    <div class="blob blob-4"></div>
+  </div>
+  <div class="bg-dots" aria-hidden="true"></div>
 
-  <header class="hub-header">
-    <div class="container header-inner">
+  <!-- Floating frosted glass Apple-style nav -->
+  <header class="nav-wrap">
+    <nav class="nav container">
       <a href="./" class="logo">
-        <span class="logo-icon">🎮</span>
+        <span class="logo-badge">🎮</span>
         <span class="logo-text">jmefaischier<span class="logo-tld">.fr</span></span>
       </a>
 
-      <div class="header-actions">
-        <span class="status-pill">
-          <span class="pulse-dot"></span>
-          <span id="liveCount">1 jeu dispo</span>
-        </span>
-        <button id="randomBtn" class="btn-ghost" title="Lancer un jeu au hasard">
-          🎲 Jeu au hasard
+      <div class="nav-search">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
+        <input id="searchInput" type="search" placeholder="Chercher un jeu..." autocomplete="off" />
+        <kbd class="kbd-hint">Ctrl K</kbd>
+      </div>
+
+      <div class="nav-actions">
+        <button id="themeBtn" class="icon-pill" title="Changer de thème (Clair / Sombre)" aria-label="Changer de thème">🌙</button>
+        <button id="randomBtn" class="btn-surprise">
+          <span>🎲</span>
+          <span>Surprise !</span>
         </button>
       </div>
-    </div>
+    </nav>
   </header>
 
   <main class="container">
+    <!-- Hero / Featured Spotlight (Apple Arcade style) -->
     <section class="hero">
-      <div class="hero-badge">ARCADE 100 % NAVIGATEUR · ZÉRO TÉLÉCHARGEMENT</div>
-      <h1>Tu t'ennuies ?<br /><span class="gradient-text">Lance une partie.</span></h1>
-      <p class="hero-sub">
-        Une collection grandissante de mini-jeux web rapides, fun et gratuits — jouables directement depuis ton navigateur.
-      </p>
-
-      <div class="toolbar">
-        <div class="search-wrap">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-3.5-3.5" />
-          </svg>
-          <input id="searchInput" type="search" placeholder="Rechercher un jeu..." autocomplete="off" />
-        </div>
-
-        <div class="filters" id="filterBar">
-          <button type="button" class="filter-chip active" data-cat="all">Tous</button>
-          <button type="button" class="filter-chip" data-cat="action">Action</button>
-          <button type="button" class="filter-chip" data-cat="battle-royale">Battle Royale</button>
-          <button type="button" class="filter-chip" data-cat="arcade">Arcade</button>
-          <button type="button" class="filter-chip" data-cat="soon">Bientôt</button>
-        </div>
+      <div class="hero-copy">
+        <span class="sticker-pill">
+          <span class="dot-live"></span>
+          <span id="liveCount">1 jeu jouable</span> · 100 % gratuit
+        </span>
+        <h1>Tu t'ennuies ?<br /><span class="title-pop">Clique. Joue. Kiffe.</span></h1>
+        <p class="hero-desc">
+          Un hub tout beau, tout coloré de mini-jeux navigateur ultra rapides. Zéro téléchargement, zéro pub relou — juste du fun.
+        </p>
       </div>
+
+      <article class="spotlight-card">
+        <div class="spotlight-art">
+          <div class="float-chip fc-1">🪂 Parachute</div>
+          <div class="float-chip fc-2">🧱 Build</div>
+          <div class="float-chip fc-3">🚙 Buggy</div>
+          <svg viewBox="0 0 240 160" class="dz-hero-svg" aria-hidden="true">
+            <!-- Island -->
+            <rect x="28" y="34" width="184" height="106" rx="44" fill="#fde68a" stroke="#1e293b" stroke-width="4" />
+            <rect x="38" y="42" width="164" height="90" rx="38" fill="#4ade80" stroke="#166534" stroke-width="2" />
+            <!-- River -->
+            <path d="M98 42 Q 118 82, 92 132" fill="none" stroke="#38bdf8" stroke-width="16" stroke-linecap="round" />
+            <!-- Road -->
+            <rect x="44" y="80" width="152" height="16" rx="6" fill="#334155" />
+            <line x1="56" y1="88" x2="184" y2="88" stroke="#fef08a" stroke-width="2.5" stroke-dasharray="10 8" />
+            <!-- Storm ring -->
+            <circle cx="120" cy="86" r="56" fill="none" stroke="#a855f7" stroke-width="4" stroke-dasharray="9 6" />
+            <!-- Cute parachute -->
+            <g transform="translate(132, 48)">
+              <path d="M-20 0 A20 14 0 0 1 20 0 Z" fill="#fb923c" stroke="#1e293b" stroke-width="3" />
+              <path d="M-7 0 L-7 -12 M7 0 L7 -12" stroke="#fff" stroke-width="2.5" />
+              <line x1="-14" y1="0" x2="0" y2="18" stroke="#1e293b" stroke-width="2" />
+              <line x1="14" y1="0" x2="0" y2="18" stroke="#1e293b" stroke-width="2" />
+              <circle cx="0" cy="20" r="6" fill="#3b82f6" stroke="#1e293b" stroke-width="2.5" />
+            </g>
+            <!-- Crosshair -->
+            <circle cx="76" cy="70" r="11" fill="none" stroke="#ef4444" stroke-width="3" />
+            <circle cx="76" cy="70" r="2.5" fill="#ef4444" />
+          </svg>
+        </div>
+
+        <div class="spotlight-body">
+          <div class="spotlight-eyebrow">⭐ JEU À LA UNE</div>
+          <h2>DROPZONE: ZERO</h2>
+          <p>Battle Royale 2D en solo ou duo IA : saute en parachute, construis tes murs, pilote un buggy et survis à la tempête !</p>
+          <div class="spotlight-actions">
+            <a href="./games/dropzone-zero/" class="btn-play-3d" data-launch="dropzone-zero">
+              ▶ JOUER MAINTENANT
+            </a>
+            <button type="button" class="btn-fav-round" data-fav="dropzone-zero" title="Ajouter aux favoris" aria-label="Favori">
+              🤍
+            </button>
+          </div>
+        </div>
+      </article>
     </section>
 
-    <section class="section">
+    <!-- Recently played (appears automatically when player launches a game) -->
+    <section id="recentSection" class="section hidden">
       <div class="section-head">
-        <h2>Catalogue</h2>
-        <span id="resultCount" class="muted-label"></span>
+        <h2>🕒 Reprendre</h2>
       </div>
+      <div id="recentGrid" class="recent-row"></div>
+    </section>
+
+    <!-- Category filters + full catalog -->
+    <section class="section">
+      <div class="section-head wrap-head">
+        <h2>🕹️ Tous les jeux</h2>
+        <div class="filters" id="filterBar">
+          <button type="button" class="filter-chip active" data-cat="all">✨ Tous</button>
+          <button type="button" class="filter-chip" data-cat="favs">❤️ Favoris</button>
+          <button type="button" class="filter-chip" data-cat="battle-royale">🪂 Battle Royale</button>
+          <button type="button" class="filter-chip" data-cat="action">⚡ Action</button>
+          <button type="button" class="filter-chip" data-cat="arcade">🎯 Arcade</button>
+          <button type="button" class="filter-chip" data-cat="soon">🚀 Bientôt</button>
+        </div>
+      </div>
+
       <div id="gamesGrid" class="games-grid"></div>
+
       <div id="emptyState" class="empty-state hidden">
-        <p>Aucun jeu ne correspond à ta recherche.</p>
+        <div class="empty-emoji">🔍</div>
+        <p id="emptyText">Aucun jeu ne correspond à ta recherche.</p>
       </div>
     </section>
   </main>
 
   <footer class="hub-footer">
     <div class="container footer-inner">
-      <span><strong>jmefaischier</strong> — Hub de jeux web (futur domaine <em>jmefaischier.fr</em>)</span>
-      <span class="muted">Fait avec ❤️ · Nouveaux jeux ajoutés régulièrement</span>
+      <span><strong>jmefaischier.fr</strong> — Le hub anti-ennui 🚀</span>
+      <span class="muted">Conçu avec fun · Nouveaux jeux ajoutés très bientôt</span>
     </div>
   </footer>
+
+  <div id="toast" class="toast hidden" role="status"></div>
 
   <script src="hub.js"></script>
 </body>
