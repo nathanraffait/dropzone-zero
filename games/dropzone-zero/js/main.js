@@ -381,6 +381,7 @@ $('copyLinkBtn').addEventListener('click', () => {
 });
 
 $('cancelMatchBtn').addEventListener('click', () => {
+  mp.stopCountdown();
   hideMatchBar();
   setNetStatus('');
   duoAutoStarted = false;
@@ -389,6 +390,19 @@ $('cancelMatchBtn').addEventListener('click', () => {
   } else if (selectedMode === 'duo') {
     mp.cleanup();
     autoCreateDuoRoom();
+  }
+});
+
+$('launchBotsBtn').addEventListener('click', () => {
+  mp.stopCountdown();
+  hideMatchBar();
+  setNetStatus('');
+  duoAutoStarted = false;
+  if (mp.role === 'host' && mp.getRemotePlayers().length > 0) {
+    launchHostMatch();
+  } else {
+    mp.cleanup();
+    launchOfflineMatch('solo');
   }
 });
 

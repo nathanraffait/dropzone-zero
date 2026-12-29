@@ -63,7 +63,14 @@ export class MultiplayerManager {
     this.role = 'offline';
     this.roomCode = null;
     this.isPublic = false;
+    this.countdown = 0;
     this.lobbyPlayers = [];
+  }
+
+  stopCountdown() {
+    clearInterval(this.countdownTimer);
+    this.countdownTimer = null;
+    this.countdown = 0;
   }
 
   async _createPeer(preferredId = undefined) {
@@ -114,6 +121,7 @@ export class MultiplayerManager {
       this._setupHostListeners();
       this._emitLobby();
     } catch (err) {
+      if (this.cancelled) return;
       this.cb.onFallbackAI('Serveur P2P inaccessible — lancement avec des IA.');
     }
   }
@@ -138,6 +146,7 @@ export class MultiplayerManager {
       this.myPeerId = id;
       this.role = 'client';
       const connected = await this._connectToHost(ROOM_PREFIX + clean, { name, skinId });
+      if (this.cancelled) return false;
       if (!connected) {
         this.cleanup();
         this.cb.onStatus(`Salon "${clean}" introuvable.`);
@@ -145,6 +154,7 @@ export class MultiplayerManager {
       }
       return true;
     } catch {
+      if (this.cancelled) return false;
       this.cleanup();
       this.cb.onFallbackAI('Serveur P2P inaccessible — lancement avec des IA.');
       return false;
@@ -178,6 +188,7 @@ export class MultiplayerManager {
       try { peer.destroy(); } catch {}
       this.peer = null;
     } catch {
+      if (this.cancelled) return;
       this.cleanup();
       this.cb.onFallbackAI('Aucun serveur dispo — lancement avec des IA !');
       return;
@@ -204,6 +215,7 @@ export class MultiplayerManager {
     }
 
     // 3. Could not host any public slot -> immediate AI fallback
+    if (this.cancelled) return;
     this.cleanup();
     this.cb.onFallbackAI('Aucun joueur trouvé — lancement avec des IA !');
   }

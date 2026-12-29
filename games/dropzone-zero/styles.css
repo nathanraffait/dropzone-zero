@@ -393,8 +393,26 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
   text-align: left;
+}
+
+.match-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.btn-secondary.accent-outline {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+}
+
+.btn-secondary.accent-outline:hover {
+  background: rgba(245, 158, 11, 0.28);
 }
 
 .match-bar-info {
