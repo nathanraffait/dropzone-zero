@@ -186,6 +186,7 @@ export class Game {
     this.cam.x = startX;
     this.cam.y = startY;
     this.cam.zoom = 0.72;
+    this._hideMatchmakingUI();
     this.onBanner('APPUIE SUR [ESPACE] POUR SAUTER EN PARACHUTE', 5.0);
 
     // Notify connected clients with initial map/world start payload
@@ -215,11 +216,23 @@ export class Game {
     }
   }
 
+  _hideMatchmakingUI() {
+    for (const id of ['menuOverlay', 'matchBar', 'netStatus', 'endOverlay']) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    }
+    const matchBar = document.getElementById('matchBar');
+    if (matchBar) matchBar.style.display = 'none';
+    const netEl = document.getElementById('netStatus');
+    if (netEl) netEl.textContent = '';
+  }
+
   startAsClient(payload, myPeerId) {
     audio.unlock();
     this.netRole = 'client';
     this.myPeerId = myPeerId;
     this.phase = 'playing';
+    this._hideMatchmakingUI();
     this.time = 0;
     this.showBigMap = false;
     this.plane = payload.plane;

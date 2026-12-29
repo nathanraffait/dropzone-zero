@@ -1,8 +1,8 @@
 import { SKINS, WEAPONS, RARITIES } from './config.js';
 import { audio } from './audio.js';
-import { Game } from './game.js';
+import { Game } from './game.js?v=10';
 import { Renderer } from './renderer.js';
-import { MultiplayerManager } from './multiplayer.js';
+import { MultiplayerManager } from './multiplayer.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 
@@ -20,6 +20,9 @@ let sameTeam = true;
 let bannerTimer = 0;
 let duoRoomReady = false;
 let duoAutoStarted = false;
+let isSearching = false;
+let searchInterval = null;
+let searchRemaining = 0;
 
 // Build skin picker swatches
 const skinPicker = $('skinPicker');
@@ -41,15 +44,20 @@ SKINS.forEach((skin, idx) => {
 $('modeSelect').querySelectorAll('button').forEach(btn => {
   btn.addEventListener('click', () => {
     const nextMode = btn.dataset.mode;
-    if (nextMode === selectedMode && nextMode === 'duo') return;
+    const modeChanged = nextMode !== selectedMode;
     $('modeSelect').querySelectorAll('button').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     selectedMode = nextMode;
-    setNetStatus('');
-    hideMatchBar();
+
+    if (!isSearching || modeChanged) {
+      stopSearch();
+    }
+    if (!modeChanged && nextMode === 'duo') return;
+
     mp.cleanup();
     duoRoomReady = false;
     duoAutoStarted = false;
+    stopSearch();
 
     if (selectedMode === 'duo') {
       $('duoPanel').classList.remove('hidden');
@@ -76,7 +84,8 @@ $('joinCodeInput').addEventListener('input', (e) => {
 
 function setNetStatus(text) {
   const el = $('netStatus');
-  if (!text) {
+  if (!text || game.phase === 'playing') {
+    el.textContent = '';
     el.classList.add('hidden');
     return;
   }
@@ -85,7 +94,9 @@ function setNetStatus(text) {
 }
 
 function showMatchBar(playersCount, countdown) {
-  $('matchBar').classList.remove('hidden');
+  const bar = $('matchBar');
+  bar.classList.remove('hidden');
+  bar.style.display = '';
   $('matchPlayersText').textContent = `Recherche de joueurs... ${playersCount}/24`;
   $('matchCountdownText').textContent =
     countdown > 0
@@ -94,8 +105,52 @@ function showMatchBar(playersCount, countdown) {
 }
 
 function hideMatchBar() {
-  $('matchBar').classList.add('hidden');
+  const bar = $('matchBar');
+  bar.classList.add('hidden');
+  bar.style.display = 'none';
   $('playBtn').disabled = false;
+}
+
+function stopSearch() {
+  isSearching = false;
+  clearInterval(searchInterval);
+  searchInterval = null;
+  searchRemaining = 0;
+  mp.stopCountdown();
+  hideMatchBar();
+  setNetStatus('');
+}
+
+function startLocalSearchCountdown(seconds, onExpire) {
+  clearInterval(searchInterval);
+  isSearching = true;
+  searchRemaining = seconds;
+  $('playBtn').disabled = true;
+  showMatchBar(1, searchRemaining);
+  searchInterval = setInterval(() => {
+    if (!isSearching) {
+      clearInterval(searchInterval);
+      searchInterval = null;
+      return;
+    }
+    searchRemaining--;
+    const currentPlayers = mp.lobbyPlayers.length > 0 ? mp.lobbyPlayers.length : 1;
+    showMatchBar(currentPlayers, Math.max(0, searchRemaining));
+    if (searchRemaining <= 0) {
+      clearInterval(searchInterval);
+      searchInterval = null;
+      if (isSearching) {
+        onExpire();
+      }
+    }
+  }, 1000);
+}
+
+function clearBanner() {
+  bannerTimer = 0;
+  const el = $('centerBanner');
+  el.textContent = '';
+  el.classList.add('hidden');
 }
 
 function showBanner(text, duration = 2.8) {
@@ -215,27 +270,32 @@ const game = new Game(updateHUD, showBanner, addKillFeed, showEndScreen);
 const renderer = new Renderer(canvas, minimapCanvas, bigMapCanvas);
 
 const mp = new MultiplayerManager({
-  onStatus: (msg) => setNetStatus(msg),
+  onStatus: (msg) => {
+    if (game.phase === 'playing') return;
+    setNetStatus(msg);
+  },
   onFallbackAI: (reason) => {
-    hideMatchBar();
-    setNetStatus('');
+    if (game.phase === 'playing') return;
     if (selectedMode === 'duo') {
+      stopSearch();
       $('roomCodeVal').textContent = '----';
       $('duoStatus').textContent = 'Salon P2P indisponible';
       $('duoStatus').classList.remove('connected');
       setNetStatus(reason);
-    } else {
+    } else if (isSearching) {
+      stopSearch();
       launchOfflineMatch('solo');
-      showBanner(reason, 3.8);
     }
   },
   onLobbyUpdate: ({ role, roomCode, isPublic, players, countdown }) => {
+    if (game.phase === 'playing') return;
     setNetStatus('');
 
     if (isPublic) {
-      // SOLO 10s matchmaking bar directly under DÉPLOYER
+      if (!isSearching || selectedMode !== 'solo') return;
+      if (countdown > 0) searchRemaining = countdown;
       $('playBtn').disabled = true;
-      showMatchBar(players.length, countdown);
+      showMatchBar(players.length, searchRemaining > 0 ? searchRemaining : countdown);
       return;
     }
 
@@ -251,6 +311,7 @@ const mp = new MultiplayerManager({
       // Auto-launch 10s matchmaking countdown when Duo partner joins!
       if (role === 'host' && !duoAutoStarted && countdown <= 0) {
         duoAutoStarted = true;
+        isSearching = true;
         mp.startCountdown(10);
         return;
       }
@@ -259,16 +320,20 @@ const mp = new MultiplayerManager({
       statusEl.classList.remove('connected');
     }
 
-    if (countdown > 0) {
+    if (isSearching && countdown > 0) {
       $('playBtn').disabled = true;
       showMatchBar(players.length, countdown);
     }
   },
-  onAutoStart: () => launchHostMatch(),
+  onAutoStart: () => {
+    if (!isSearching) return;
+    launchHostMatch();
+  },
   onStartMatch: (payload) => {
     audio.unlock();
+    stopSearch();
+    clearBanner();
     $('killFeed').innerHTML = '';
-    hideMatchBar();
     menuOverlay.classList.add('hidden');
     endOverlay.classList.add('hidden');
     hud.classList.remove('hidden');
@@ -298,8 +363,9 @@ function autoCreateDuoRoom() {
 
 function launchOfflineMatch(mode = selectedMode) {
   audio.unlock();
+  stopSearch();
+  clearBanner();
   $('killFeed').innerHTML = '';
-  hideMatchBar();
   menuOverlay.classList.add('hidden');
   endOverlay.classList.add('hidden');
   hud.classList.remove('hidden');
@@ -313,8 +379,9 @@ function launchOfflineMatch(mode = selectedMode) {
 
 function launchHostMatch() {
   audio.unlock();
+  stopSearch();
+  clearBanner();
   $('killFeed').innerHTML = '';
-  hideMatchBar();
   menuOverlay.classList.add('hidden');
   endOverlay.classList.add('hidden');
   hud.classList.remove('hidden');
@@ -330,15 +397,20 @@ function launchHostMatch() {
   });
   if (remotePlayers.length === 0) {
     mp.cleanup();
-    showBanner('Aucun autre joueur trouvé — partie lancée avec des IA !', 3.4);
   }
 }
 
 function startNewMatch() {
-  setNetStatus('');
+  stopSearch();
   if (selectedMode === 'solo') {
-    $('playBtn').disabled = true;
-    showMatchBar(1, 10);
+    startLocalSearchCountdown(10, () => {
+      if (mp.role === 'host' && mp.getRemotePlayers().length > 0) {
+        launchHostMatch();
+      } else {
+        mp.cleanup();
+        launchOfflineMatch('solo');
+      }
+    });
     mp.startPublicMatchmaking({
       name: $('playerNameInput').value.trim() || 'Soldat',
       skinId: selectedSkin.id,
@@ -349,6 +421,7 @@ function startNewMatch() {
   // Duo mode: start 10s countdown (or launch directly if already in room)
   if (mp.role === 'host' && duoRoomReady) {
     duoAutoStarted = true;
+    isSearching = true;
     $('playBtn').disabled = true;
     mp.startCountdown(10);
   } else if (mp.role === 'client') {
@@ -381,23 +454,19 @@ $('copyLinkBtn').addEventListener('click', () => {
 });
 
 $('cancelMatchBtn').addEventListener('click', () => {
-  mp.stopCountdown();
-  hideMatchBar();
-  setNetStatus('');
+  stopSearch();
   duoAutoStarted = false;
-  if (selectedMode === 'solo') {
-    mp.cleanup();
-  } else if (selectedMode === 'duo') {
-    mp.cleanup();
+  mp.cleanup();
+  if (selectedMode === 'duo') {
     autoCreateDuoRoom();
   }
 });
 
 $('launchBotsBtn').addEventListener('click', () => {
-  mp.stopCountdown();
-  hideMatchBar();
-  setNetStatus('');
+  stopSearch();
   duoAutoStarted = false;
+  menuOverlay.classList.add('hidden');
+  endOverlay.classList.add('hidden');
   if (mp.role === 'host' && mp.getRemotePlayers().length > 0) {
     launchHostMatch();
   } else {
@@ -414,10 +483,11 @@ $('replayBtn').addEventListener('click', () => {
   startNewMatch();
 });
 $('menuBtn').addEventListener('click', () => {
+  stopSearch();
   mp.cleanup();
+  clearBanner();
   endOverlay.classList.add('hidden');
   hud.classList.add('hidden');
-  hideMatchBar();
   menuOverlay.classList.remove('hidden');
   game.returnToMenu();
   if (selectedMode === 'duo') autoCreateDuoRoom();

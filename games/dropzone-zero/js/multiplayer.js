@@ -39,13 +39,13 @@ export class MultiplayerManager {
     this.hostConn = null;
     this.lobbyPlayers = [];
     this.myPeerId = null;
-    this.cancelled = false;
+    this.opSeq = 0;
     this.countdownTimer = null;
     this.countdown = 0;
   }
 
   cleanup() {
-    this.cancelled = true;
+    this.opSeq++;
     clearInterval(this.countdownTimer);
     this.countdownTimer = null;
     for (const { conn } of this.connections.values()) {
@@ -105,7 +105,7 @@ export class MultiplayerManager {
   // ===== PRIVATE FRIEND ROOM (HOST) =====
   async createPrivateRoom({ name, skinId }) {
     this.cleanup();
-    this.cancelled = false;
+    const seq = this.opSeq;
     const code = generateRoomCode();
     this.roomCode = code;
     this.isPublic = false;
@@ -113,15 +113,15 @@ export class MultiplayerManager {
 
     try {
       const { peer, id } = await this._createPeer(ROOM_PREFIX + code);
-      if (this.cancelled) { peer.destroy(); return; }
+      if (seq !== this.opSeq) { try { peer.destroy(); } catch {} return; }
       this.peer = peer;
       this.myPeerId = id;
       this.role = 'host';
       this.lobbyPlayers = [{ id, name, skinId, isHost: true }];
-      this._setupHostListeners();
+      this._setupHostListeners(seq);
       this._emitLobby();
     } catch (err) {
-      if (this.cancelled) return;
+      if (seq !== this.opSeq) return;
       this.cb.onFallbackAI('Serveur P2P inaccessible — lancement avec des IA.');
     }
   }
@@ -129,7 +129,7 @@ export class MultiplayerManager {
   // ===== PRIVATE FRIEND ROOM (JOIN) =====
   async joinPrivateRoom({ code, name, skinId }) {
     this.cleanup();
-    this.cancelled = false;
+    const seq = this.opSeq;
     const clean = String(code || '').trim().toUpperCase().replace(/^DZ-/, '');
     if (clean.length < 3) {
       this.cb.onStatus('Code de salon invalide.');
@@ -141,12 +141,12 @@ export class MultiplayerManager {
 
     try {
       const { peer, id } = await this._createPeer();
-      if (this.cancelled) { peer.destroy(); return false; }
+      if (seq !== this.opSeq) { try { peer.destroy(); } catch {} return false; }
       this.peer = peer;
       this.myPeerId = id;
       this.role = 'client';
-      const connected = await this._connectToHost(ROOM_PREFIX + clean, { name, skinId });
-      if (this.cancelled) return false;
+      const connected = await this._connectToHost(ROOM_PREFIX + clean, { name, skinId }, 4500, seq);
+      if (seq !== this.opSeq) return false;
       if (!connected) {
         this.cleanup();
         this.cb.onStatus(`Salon "${clean}" introuvable.`);
@@ -154,7 +154,7 @@ export class MultiplayerManager {
       }
       return true;
     } catch {
-      if (this.cancelled) return false;
+      if (seq !== this.opSeq) return false;
       this.cleanup();
       this.cb.onFallbackAI('Serveur P2P inaccessible — lancement avec des IA.');
       return false;
@@ -162,33 +162,32 @@ export class MultiplayerManager {
   }
 
   // ===== PUBLIC MATCHMAKING (auto-fallback to AI!) =====
-  async startPublicMatchmaking({ name, skinId, waitSeconds = 8 }) {
+  async startPublicMatchmaking({ name, skinId, waitSeconds = 10 }) {
     this.cleanup();
-    this.cancelled = false;
+    const seq = this.opSeq;
     this.isPublic = true;
-    this.cb.onStatus('Recherche de joueurs en ligne...');
 
     // 1. Try joining an existing public waiting lobby first
     try {
       const { peer, id } = await this._createPeer();
-      if (this.cancelled) { peer.destroy(); return; }
+      if (seq !== this.opSeq) { try { peer.destroy(); } catch {} return; }
       this.peer = peer;
       this.myPeerId = id;
 
       for (const slot of PUBLIC_SLOTS) {
-        if (this.cancelled) return;
-        const ok = await this._connectToHost(slot, { name, skinId }, 2200);
+        if (seq !== this.opSeq) return;
+        const ok = await this._connectToHost(slot, { name, skinId }, 1800, seq);
+        if (seq !== this.opSeq) return;
         if (ok) {
           this.role = 'client';
           this.roomCode = 'PUBLIC';
-          this.cb.onStatus('Salon public trouvé !');
           return;
         }
       }
       try { peer.destroy(); } catch {}
       this.peer = null;
     } catch {
-      if (this.cancelled) return;
+      if (seq !== this.opSeq) return;
       this.cleanup();
       this.cb.onFallbackAI('Aucun serveur dispo — lancement avec des IA !');
       return;
@@ -196,17 +195,17 @@ export class MultiplayerManager {
 
     // 2. No lobby found -> become public lobby host and wait for real players
     for (const slot of PUBLIC_SLOTS) {
-      if (this.cancelled) return;
+      if (seq !== this.opSeq) return;
       try {
         const { peer, id } = await this._createPeer(slot);
-        if (this.cancelled) { peer.destroy(); return; }
+        if (seq !== this.opSeq) { try { peer.destroy(); } catch {} return; }
         this.peer = peer;
         this.myPeerId = id;
         this.role = 'host';
         this.roomCode = 'PUBLIC';
         this.lobbyPlayers = [{ id, name, skinId, isHost: true }];
-        this._setupHostListeners();
-        this._startCountdown(waitSeconds);
+        this._setupHostListeners(seq);
+        this._startCountdown(waitSeconds, seq);
         this._emitLobby();
         return;
       } catch {
@@ -215,23 +214,23 @@ export class MultiplayerManager {
     }
 
     // 3. Could not host any public slot -> immediate AI fallback
-    if (this.cancelled) return;
+    if (seq !== this.opSeq) return;
     this.cleanup();
     this.cb.onFallbackAI('Aucun joueur trouvé — lancement avec des IA !');
   }
 
   startCountdown(seconds = 10) {
     if (this.role !== 'host') return;
-    this._startCountdown(seconds);
+    this._startCountdown(seconds, this.opSeq);
     this._broadcastLobby();
     this._emitLobby();
   }
 
-  _startCountdown(seconds) {
+  _startCountdown(seconds, seq) {
     clearInterval(this.countdownTimer);
     this.countdown = seconds;
     this.countdownTimer = setInterval(() => {
-      if (this.cancelled) {
+      if (seq !== this.opSeq) {
         clearInterval(this.countdownTimer);
         return;
       }
@@ -246,10 +245,11 @@ export class MultiplayerManager {
     }, 1000);
   }
 
-  _setupHostListeners() {
+  _setupHostListeners(seq) {
     this.peer.on('connection', (conn) => {
+      if (seq !== this.opSeq) { try { conn.close(); } catch {} return; }
       conn.on('data', (msg) => {
-        if (!msg || typeof msg !== 'object') return;
+        if (seq !== this.opSeq || !msg || typeof msg !== 'object') return;
         if (msg.type === 'hello') {
           const info = { id: conn.peer, name: String(msg.name || 'Joueur').slice(0, 16), skinId: msg.skinId || 'cobalt', isHost: false };
           this.connections.set(conn.peer, { conn, ...info });
@@ -261,6 +261,7 @@ export class MultiplayerManager {
         }
       });
       conn.on('close', () => {
+        if (seq !== this.opSeq) return;
         this.connections.delete(conn.peer);
         this.lobbyPlayers = this.lobbyPlayers.filter((p) => p.id !== conn.peer);
         this._broadcastLobby();
@@ -269,7 +270,7 @@ export class MultiplayerManager {
     });
   }
 
-  _connectToHost(hostPeerId, hello, timeoutMs = 4500) {
+  _connectToHost(hostPeerId, hello, timeoutMs = 4500, seq = this.opSeq) {
     return new Promise((resolve) => {
       let done = false;
       const finish = (ok) => {
@@ -292,12 +293,13 @@ export class MultiplayerManager {
       }
 
       conn.on('open', () => {
+        if (seq !== this.opSeq) { try { conn.close(); } catch {} finish(false); return; }
         this.hostConn = conn;
         conn.send({ type: 'hello', name: hello.name, skinId: hello.skinId });
         finish(true);
       });
       conn.on('data', (msg) => {
-        if (!msg || typeof msg !== 'object') return;
+        if (seq !== this.opSeq || !msg || typeof msg !== 'object') return;
         if (msg.type === 'lobby') {
           this.lobbyPlayers = msg.players || [];
           this.countdown = msg.countdown || 0;
@@ -311,7 +313,7 @@ export class MultiplayerManager {
         }
       });
       conn.on('close', () => {
-        if (this.role === 'client') {
+        if (seq === this.opSeq && this.role === 'client') {
           this.cb.onStatus('Connexion avec l’hôte perdue.');
         }
       });
