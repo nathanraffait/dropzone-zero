@@ -31,6 +31,7 @@ export class Game {
     this.cam = { x: WORLD_SIZE / 2, y: WORLD_SIZE / 2, zoom: 0.92 };
     this.keys = {};
     this.mouse = { x: 0, y: 0, worldX: 0, worldY: 0, down: false, rightDown: false };
+    this.touch = { moveX: 0, moveY: 0, aimActive: false, aimAngle: 0, firing: false };
     this.showBigMap = false;
 
     this.map = generateMap();
@@ -165,18 +166,7 @@ export class Game {
       this.players.push(remoteP);
     }
 
-    // Optional Duo AI ally (only in offline duo mode)
-    if (this.mode === 'duo' && remotePlayers.length === 0) {
-      const ally = createPlayer({
-        name: 'Allié-IA',
-        skin: SKINS[1],
-        isBot: true,
-        teamId: 1,
-        x: startX, y: startY,
-      });
-      ally.ai.ejectTime = 1.6;
-      this.players.push(ally);
-    }
+    // Optional Co-op AI ally disabled since Duo is now friend room-code mode
 
     // Fill remaining slots with AI bots up to TOTAL_PLAYERS
     const shuffled = [...BOT_NAMES].sort(() => Math.random() - 0.5);
@@ -1056,18 +1046,22 @@ export class Game {
       this.mouse.worldX = this.cam.x + (this.mouse.x - canvasW / 2) / this.cam.zoom;
       this.mouse.worldY = this.cam.y + (this.mouse.y - canvasH / 2) / this.cam.zoom;
       if (this.me.state !== 'plane') {
-        this.me.angle = Math.atan2(this.mouse.worldY - this.me.y, this.mouse.worldX - this.me.x);
+        if (this.touch.aimActive) {
+          this.me.angle = this.touch.aimAngle;
+        } else {
+          this.me.angle = Math.atan2(this.mouse.worldY - this.me.y, this.mouse.worldX - this.me.x);
+        }
       }
       this.inputTimer -= dt;
       if (this.inputTimer <= 0) {
         this.inputTimer = 0.05;
-        let ix = 0, iy = 0;
+        let ix = this.touch.moveX, iy = this.touch.moveY;
         if (this.keys.KeyW || this.keys.KeyZ || this.keys.ArrowUp) iy -= 1;
         if (this.keys.KeyS || this.keys.KeyDown) iy += 1;
         if (this.keys.KeyA || this.keys.KeyQ || this.keys.ArrowLeft) ix -= 1;
         if (this.keys.KeyD || this.keys.ArrowRight) ix += 1;
         this.mp?.sendInput({
-          ix, iy, ang: this.me.angle, fire: this.mouse.down && !this.me.buildMode,
+          ix, iy, ang: this.me.angle, fire: (this.mouse.down || this.touch.firing) && !this.me.buildMode,
           actions: this.pendingActions.splice(0),
         });
       }
@@ -1282,18 +1276,18 @@ export class Game {
 
     if (p.state === 'plane') return;
 
-    // Movement supporting both ZQSD (AZERTY), WASD (QWERTY), and Arrows
-    let ix = 0, iy = 0;
+    // Movement supporting ZQSD (AZERTY), WASD (QWERTY), Arrows, and Mobile Joystick
+    let ix = this.touch.moveX, iy = this.touch.moveY;
     if (this.keys.KeyW || this.keys.KeyZ || this.keys.ArrowUp) iy -= 1;
-    if (this.keys.KeyS || this.keys.ArrowDown) iy += 1;
+    if (this.keys.KeyS || this.keys.KeyDown) iy += 1;
     if (this.keys.KeyA || this.keys.KeyQ || this.keys.ArrowLeft) ix -= 1;
     if (this.keys.KeyD || this.keys.ArrowRight) ix += 1;
 
     if (p.vehicleId) {
       const v = this.map.vehicles.find(vv => vv.id === p.vehicleId);
       if (v) {
-        if (iy < 0) v.speed = Math.min(390, v.speed + 420 * dt);
-        else if (iy > 0) v.speed = Math.max(-160, v.speed - 360 * dt);
+        if (iy < -0.15) v.speed = Math.min(390, v.speed + 420 * dt);
+        else if (iy > 0.15) v.speed = Math.max(-160, v.speed - 360 * dt);
         else v.speed *= Math.pow(0.25, dt);
         if (Math.abs(v.speed) > 15) {
           const turnDir = v.speed >= 0 ? 1 : -1;
@@ -1303,22 +1297,29 @@ export class Game {
       return;
     }
 
-    p.angle = Math.atan2(this.mouse.worldY - p.y, this.mouse.worldX - p.x);
+    if (this.touch.aimActive) {
+      p.angle = this.touch.aimAngle;
+    } else if (Math.hypot(this.touch.moveX, this.touch.moveY) > 0.25 && !this.mouse.down) {
+      p.angle = Math.atan2(this.touch.moveY, this.touch.moveX);
+    } else {
+      p.angle = Math.atan2(this.mouse.worldY - p.y, this.mouse.worldX - p.x);
+    }
 
     const mag = Math.hypot(ix, iy);
     const speed = p.state === 'parachute' ? 280 : p.healTimer > 0 ? 110 : 228;
-    if (mag > 0) {
-      p.vx = (ix / mag) * speed;
-      p.vy = (iy / mag) * speed;
+    if (mag > 0.05) {
+      const clampMag = Math.min(1, mag);
+      p.vx = (ix / mag) * speed * clampMag;
+      p.vy = (iy / mag) * speed * clampMag;
     } else {
       p.vx = 0;
       p.vy = 0;
     }
 
-    // Hold-to-fire for auto weapons
-    if (p.state === 'ground' && this.mouse.down && !p.buildMode) {
+    // Hold-to-fire for auto weapons (or mobile aim joystick!)
+    if (p.state === 'ground' && (this.mouse.down || this.touch.firing) && !p.buildMode) {
       const w = p.weapons[p.activeSlot];
-      if (w && WEAPONS[w.id].auto) this.tryFireWeapon(p);
+      if (w && (WEAPONS[w.id].auto || this.touch.firing)) this.tryFireWeapon(p);
     }
 
     // Auto-pickup consumables/ammo/materials

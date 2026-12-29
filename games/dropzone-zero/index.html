@@ -26,15 +26,13 @@
         <div class="field">
           <span>MODE</span>
           <div class="segmented" id="modeSelect">
-            <button type="button" data-mode="solo" class="active">Solo IA</button>
-            <button type="button" data-mode="duo">Duo IA</button>
-            <button type="button" data-mode="online">En ligne</button>
-            <button type="button" data-mode="friend">Ami</button>
+            <button type="button" data-mode="solo" class="active">Solo</button>
+            <button type="button" data-mode="duo">Duo (Code)</button>
           </div>
         </div>
       </div>
 
-      <!-- Friend room panel (shown when mode === 'friend') -->
+      <!-- Duo room panel (shown when mode === 'duo') -->
       <div id="friendPanel" class="friend-panel hidden">
         <div class="friend-row">
           <button type="button" id="createRoomBtn" class="btn-secondary small">Créer un salon</button>
@@ -43,7 +41,7 @@
           <button type="button" id="joinRoomBtn" class="btn-secondary small">Rejoindre</button>
         </div>
         <div id="friendTeamRow" class="friend-team-row">
-          <label><input type="checkbox" id="sameTeamCheck" checked /> Jouer dans la même équipe (Co-op)</label>
+          <label><input type="checkbox" id="sameTeamCheck" checked /> Jouer en co-op (même équipe)</label>
         </div>
       </div>
 
@@ -161,6 +159,31 @@
           <span class="bar-text">BLINDAGE <b id="vehHpVal">100%</b></span>
         </div>
         <div class="bp-hint"><kbd>F</kbd> Sortir · <kbd>Espace</kbd> Turbo</div>
+      </div>
+    </div>
+
+    <!-- ===== CONTRÔLES MOBILES (tactiles) ===== -->
+    <div id="mobileControls" class="mobile-controls hidden">
+      <!-- Joystick gauche : déplacement -->
+      <div id="moveJoy" class="joy-base joy-left">
+        <div id="moveKnob" class="joy-knob"></div>
+      </div>
+
+      <!-- Joystick droit : viser & tirer -->
+      <div id="aimJoy" class="joy-base joy-right">
+        <div id="aimKnob" class="joy-knob aim"></div>
+        <span class="joy-label">TIR</span>
+      </div>
+
+      <!-- Boutons d'action tactile -->
+      <div class="mob-actions">
+        <button type="button" id="mobJumpBtn" class="mob-btn primary">🪂</button>
+        <button type="button" id="mobInteractBtn" class="mob-btn">F</button>
+        <button type="button" id="mobReloadBtn" class="mob-btn">R</button>
+        <button type="button" id="mobBuildBtn" class="mob-btn">🧱</button>
+        <button type="button" id="mobHealBtn" class="mob-btn">🩹</button>
+        <button type="button" id="mobShieldBtn" class="mob-btn">🧪</button>
+        <button type="button" id="mobFragBtn" class="mob-btn">💣</button>
       </div>
     </div>
   </div>

@@ -34,13 +34,13 @@ SKINS.forEach((skin, idx) => {
   skinPicker.appendChild(dot);
 });
 
-// Mode selector
+// Mode selector (ONLY 2 modes: Solo online 10s -> IA, Duo room code + co-op)
 $('modeSelect').querySelectorAll('button').forEach(btn => {
   btn.addEventListener('click', () => {
     $('modeSelect').querySelectorAll('button').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     selectedMode = btn.dataset.mode;
-    $('friendPanel').classList.toggle('hidden', selectedMode !== 'friend');
+    $('friendPanel').classList.toggle('hidden', selectedMode !== 'duo');
     $('netStatus').classList.add('hidden');
   });
 });
@@ -142,6 +142,12 @@ function updateHUD(state) {
     } else {
       slot.innerHTML = `<span class="slot-num">${i + 1}</span><span class="slot-name" style="color:#475569">Vide</span><span class="slot-ammo">—</span>`;
     }
+    slot.addEventListener('click', () => {
+      if (game.me && game.me.alive) {
+        if (game.netRole === 'client') game.pendingActions.push({ t: 'slot', v: i });
+        else game.switchSlot(game.me, i);
+      }
+    });
     hotbar.appendChild(slot);
   }
 }
@@ -251,7 +257,7 @@ function launchHostMatch() {
   endOverlay.classList.add('hidden');
   hud.classList.remove('hidden');
   const remotePlayers = mp.getRemotePlayers();
-  const sameTeam = selectedMode === 'friend' && $('sameTeamCheck').checked;
+  const sameTeam = selectedMode === 'duo' && $('sameTeamCheck').checked;
   game.startMatch({
     name: $('playerNameInput').value,
     skin: selectedSkin,
@@ -269,15 +275,15 @@ function launchHostMatch() {
 
 function startNewMatch() {
   setNetStatus('');
-  if (selectedMode === 'online') {
+  if (selectedMode === 'solo') {
     mp.startPublicMatchmaking({
       name: $('playerNameInput').value.trim() || 'Soldat',
       skinId: selectedSkin.id,
-      waitSeconds: 8,
+      waitSeconds: 10,
     });
     return;
   }
-  if (selectedMode === 'friend') {
+  if (selectedMode === 'duo') {
     mp.createPrivateRoom({
       name: $('playerNameInput').value.trim() || 'Soldat',
       skinId: selectedSkin.id,
@@ -334,12 +340,111 @@ $('menuBtn').addEventListener('click', () => {
 // Auto-join room if opened via ?room=XXXX invite link
 const urlRoom = new URLSearchParams(window.location.search).get('room');
 if (urlRoom) {
-  selectedMode = 'friend';
-  $('modeSelect').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.mode === 'friend'));
+  selectedMode = 'duo';
+  $('modeSelect').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.mode === 'duo'));
   $('friendPanel').classList.remove('hidden');
   $('joinCodeInput').value = urlRoom.toUpperCase();
   setNetStatus(`Code d'invitation détecté : ${urlRoom.toUpperCase()} — clique sur "Rejoindre" !`);
 }
+
+// ===== MOBILE TOUCH INTERFACE =====
+const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+if (isTouchDevice) {
+  $('mobileControls').classList.remove('hidden');
+}
+
+function setupJoystick(baseEl, knobEl, onChange) {
+  let touchId = null;
+  const maxDist = 40;
+  let cx = 0, cy = 0;
+
+  baseEl.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    audio.unlock();
+    if (touchId !== null) return;
+    const t = e.changedTouches[0];
+    touchId = t.identifier;
+    const rect = baseEl.getBoundingClientRect();
+    cx = rect.left + rect.width / 2;
+    cy = rect.top + rect.height / 2;
+    update(t.clientX, t.clientY);
+  }, { passive: false });
+
+  const update = (tx, ty) => {
+    const dx = tx - cx;
+    const dy = ty - cy;
+    const d = Math.hypot(dx, dy);
+    const clamped = Math.min(maxDist, d);
+    const ang = Math.atan2(dy, dx);
+    const ox = d > 0 ? Math.cos(ang) * clamped : 0;
+    const oy = d > 0 ? Math.sin(ang) * clamped : 0;
+    knobEl.style.transform = `translate(${ox}px, ${oy}px)`;
+    onChange(ox / maxDist, oy / maxDist, ang, clamped / maxDist);
+  };
+
+  baseEl.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === touchId) update(t.clientX, t.clientY);
+    }
+  }, { passive: false });
+
+  const end = (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === touchId) {
+        touchId = null;
+        knobEl.style.transform = 'translate(0px, 0px)';
+        onChange(0, 0, 0, 0);
+      }
+    }
+  };
+  baseEl.addEventListener('touchend', end);
+  baseEl.addEventListener('touchcancel', end);
+}
+
+setupJoystick($('moveJoy'), $('moveKnob'), (nx, ny) => {
+  game.touch.moveX = nx;
+  game.touch.moveY = ny;
+});
+
+setupJoystick($('aimJoy'), $('aimKnob'), (nx, ny, ang, strength) => {
+  if (strength > 0.15) {
+    game.touch.aimActive = true;
+    game.touch.aimAngle = ang;
+    game.touch.firing = strength > 0.45;
+  } else {
+    game.touch.aimActive = false;
+    game.touch.firing = false;
+  }
+});
+
+const bindMobBtn = (id, fn) => {
+  $(id).addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    audio.unlock();
+    if (game.phase !== 'playing' || !game.me || !game.me.alive) return;
+    fn();
+  }, { passive: false });
+};
+
+bindMobBtn('mobJumpBtn', () => game.onKeyDown('Space', ' '));
+bindMobBtn('mobInteractBtn', () => game.onKeyDown('KeyF', 'f'));
+bindMobBtn('mobReloadBtn', () => game.onKeyDown('KeyR', 'r'));
+bindMobBtn('mobBuildBtn', () => {
+  if (game.me.buildMode) {
+    // When already in build mode, tapping again places a wall in front of you!
+    if (game.netRole === 'client') {
+      game.pendingActions.push({ t: 'build', ang: game.me.angle, mat: game.me.buildMaterial });
+    } else {
+      game.tryBuildWallFor(game.me, game.me.angle, game.me.buildMaterial);
+    }
+  } else {
+    game.toggleBuildMode();
+  }
+});
+bindMobBtn('mobHealBtn', () => game.onKeyDown('KeyH', 'h'));
+bindMobBtn('mobShieldBtn', () => game.onKeyDown('KeyJ', 'j'));
+bindMobBtn('mobFragBtn', () => game.onKeyDown('KeyG', 'g'));
 
 $('muteBtn').addEventListener('click', () => {
   const muted = audio.toggleMute();
