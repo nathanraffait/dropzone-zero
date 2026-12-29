@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CAPITAL EMPIRE — Jeu de Plateau Stratégique</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <a href="../../" class="back-hub-btn">← Hub jmefaischier</a>
+
+  <!-- ===== ÉCRAN DE CONFIGURATION ===== -->
+  <div id="setupOverlay" class="overlay">
+    <div class="setup-card">
+      <div class="brand-badge">PLATEAU · STRATÉGIE · 2 À 4 JOUEURS</div>
+      <h1 class="game-title">CAPITAL <span class="accent">EMPIRE</span></h1>
+      <p class="subtitle">
+        Achète des villes à travers 8 pays, bâtis tes résidences et gratte-ciel, encaisse les loyers et mène tes rivaux à la faillite.
+      </p>
+
+      <div class="setup-row">
+        <div class="field">
+          <span>MODE</span>
+          <div class="segmented" id="modeSelect">
+            <button type="button" data-mode="solo" class="active">Solo vs IA</button>
+            <button type="button" data-mode="local">Local (Pass &amp; Play)</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span>NOMBRE DE JOUEURS</span>
+          <div class="segmented" id="countSelect">
+            <button type="button" data-count="2">2</button>
+            <button type="button" data-count="3">3</button>
+            <button type="button" data-count="4" class="active">4</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <span>JOUEURS</span>
+        <div id="playerInputs" class="player-inputs"></div>
+      </div>
+
+      <button type="button" id="startBtn" class="btn-primary">
+        <span>LANCER LA PARTIE</span>
+        <span>→</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== INTERFACE DE JEU ===== -->
+  <main id="gameLayout" class="game-layout hidden">
+    <!-- Plateau carré 11×11 -->
+    <section class="board-stage">
+      <div id="board" class="board">
+        <!-- Console centrale (grid 2/11 × 2/11) -->
+        <div class="board-center">
+          <div class="center-header">
+            <div class="center-title">CAPITAL <span>EMPIRE</span></div>
+            <div id="turnBadge" class="turn-badge">Tour 1</div>
+          </div>
+
+          <div id="activePlayerBanner" class="active-banner"></div>
+
+          <div class="dice-zone">
+            <div id="die1" class="die" aria-label="Dé 1"></div>
+            <div id="die2" class="die" aria-label="Dé 2"></div>
+          </div>
+
+          <div id="actionArea" class="action-area"></div>
+
+          <div id="debtBanner" class="debt-banner hidden"></div>
+
+          <div class="log-box">
+            <div class="log-head">JOURNAL</div>
+            <div id="logList" class="log-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panneau latéral droit : Classement & Inspecteur de case -->
+    <aside class="side-panel">
+      <div class="panel-card">
+        <div class="panel-head">
+          <h2>Joueurs</h2>
+          <button type="button" id="menuResetBtn" class="btn-ghost-sm">Menu</button>
+        </div>
+        <div id="playersList" class="players-list"></div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-head">
+          <h2>Fiche de propriété</h2>
+          <span class="muted-xs">Clique une case</span>
+        </div>
+        <div id="tileInspector" class="tile-inspector">
+          <p class="muted-text">Clique sur n’importe quelle ville, aéroport ou réseau du plateau pour voir ses loyers et gérer tes constructions.</p>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-head">
+          <h2>Mes biens</h2>
+          <span id="ownedCount" class="muted-xs">0</span>
+        </div>
+        <div id="ownedChips" class="owned-chips"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ===== MODALE CARTE ÉVÉNEMENT ===== -->
+  <div id="cardModal" class="overlay hidden">
+    <div class="event-card">
+      <div id="cardDeckBadge" class="brand-badge">ACTUALITÉ MONDIALE</div>
+      <div id="cardIcon" class="event-icon">🌐</div>
+      <h2 id="cardTitle" class="event-title">Titre</h2>
+      <p id="cardText" class="event-text">Texte</p>
+      <div id="cardPlayer" class="event-player"></div>
+      <button type="button" id="closeCardBtn" class="btn-primary">OK</button>
+    </div>
+  </div>
+
+  <!-- ===== ÉCRAN DE VICTOIRE ===== -->
+  <div id="endOverlay" class="overlay hidden">
+    <div class="setup-card">
+      <div class="brand-badge">PARTIE TERMINÉE</div>
+      <div class="trophy">🏆</div>
+      <h2 id="winnerTitle" class="game-title">VICTOIRE !</h2>
+      <p id="winnerSubtitle" class="subtitle"></p>
+      <div id="finalRanking" class="final-ranking"></div>
+      <div class="end-actions">
+        <button type="button" id="replayBtn" class="btn-primary">REJOUER</button>
+        <button type="button" id="endMenuBtn" class="btn-secondary">MENU</button>
+        <a href="../../" class="btn-secondary hub-link-btn">HUB</a>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -16,15 +16,15 @@ const GAMES = [
     thumbType: 'dropzone',
   },
   {
-    id: 'soon-arcade-1',
-    title: 'Nouveau jeu #2',
+    id: 'capital-empire',
+    title: 'CAPITAL EMPIRE',
     description:
-      "Emplacement prêt pour le prochain jeu du hub jmefaischier. Propose une idée quand tu veux !",
-    url: null,
-    status: 'soon',
-    categories: ['arcade', 'soon'],
-    tags: ['Bientôt', 'Arcade'],
-    icon: '🕹️',
+      "Jeu de plateau stratégique : achète des villes du monde entier, bâtis des gratte-ciel, gère tes loyers et mène tes adversaires à la faillite.",
+    url: './games/capital-empire/index.html',
+    status: 'live',
+    categories: ['arcade'],
+    tags: ['Plateau', 'Stratégie', 'Solo IA / Local'],
+    thumbType: 'capital',
   },
   {
     id: 'soon-action-2',
@@ -64,6 +64,25 @@ function renderThumb(game) {
             <circle cx="60" cy="21" r="3" fill="#ef4444"/>
           </svg>
           <div class="dz-art-title">DROPZONE<span>: ZERO</span></div>
+        </div>
+      </div>
+    `;
+  }
+  if (game.thumbType === 'capital') {
+    return `
+      <div class="card-thumb" style="background: radial-gradient(circle at 22% 24%, rgba(245,158,11,0.36), transparent 52%), radial-gradient(circle at 80% 76%, rgba(56,189,248,0.28), transparent 55%), linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #064e3b 100%);">
+        <span class="card-badge live">Jouable</span>
+        <div class="dz-art">
+          <svg viewBox="0 0 120 44" width="120" height="44" aria-hidden="true">
+            <rect x="26" y="14" width="22" height="22" rx="5" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>
+            <circle cx="32" cy="20" r="2.2" fill="#0f172a"/>
+            <circle cx="42" cy="30" r="2.2" fill="#0f172a"/>
+            <circle cx="37" cy="25" r="2.2" fill="#0f172a"/>
+            <rect x="54" y="6" width="12" height="30" rx="2" fill="#fbbf24"/>
+            <rect x="70" y="14" width="12" height="22" rx="2" fill="#38bdf8"/>
+            <rect x="86" y="20" width="10" height="16" rx="2" fill="#4ade80"/>
+          </svg>
+          <div class="dz-art-title">CAPITAL <span>EMPIRE</span></div>
         </div>
       </div>
     `;
