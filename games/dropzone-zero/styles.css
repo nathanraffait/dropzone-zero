@@ -330,20 +330,67 @@ html, body {
   border: 1px solid rgba(245, 158, 11, 0.35);
 }
 
-.lobby-card {
-  width: min(460px, 92vw);
-  padding: 28px 26px;
-  border-radius: 18px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  text-align: center;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+.inline-lobby {
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.lobby-title {
-  font-size: 24px;
-  font-weight: 900;
-  margin-top: 4px;
+.il-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.il-timer {
+  font-variant-numeric: tabular-nums;
+  background: rgba(245, 158, 11, 0.22);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.il-players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lobby-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lobby-player .lp-tag {
+  font-size: 10.5px;
+  color: #86efac;
+}
+
+.il-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.accent-btn {
+  border-color: rgba(245, 158, 11, 0.6);
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
 }
 
 .room-code-box {

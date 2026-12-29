@@ -43,6 +43,26 @@
         <div id="friendTeamRow" class="friend-team-row">
           <label><input type="checkbox" id="sameTeamCheck" checked /> Jouer en co-op (même équipe)</label>
         </div>
+        <div id="roomCodeBox" class="room-code-box hidden">
+          <span class="rc-label">CODE DU SALON</span>
+          <div class="rc-row">
+            <strong id="roomCodeVal">----</strong>
+            <button type="button" id="copyLinkBtn" class="btn-secondary small">Copier le lien</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inline matchmaking / connected players bar (no separate page!) -->
+      <div id="inlineLobby" class="inline-lobby hidden">
+        <div class="il-top">
+          <span id="ilTitle">Recherche de joueurs...</span>
+          <span id="ilCountdown" class="il-timer"></span>
+        </div>
+        <div id="lobbyPlayers" class="il-players"></div>
+        <div class="il-actions">
+          <button type="button" id="lobbyStartBtn" class="btn-secondary small accent-btn">Lancer maintenant</button>
+          <button type="button" id="lobbyCancelBtn" class="btn-secondary small">Annuler</button>
+        </div>
       </div>
 
       <div id="netStatus" class="net-status hidden"></div>
@@ -196,32 +216,6 @@
         <kbd>M</kbd>
       </div>
       <canvas id="bigMapCanvas" width="540" height="540"></canvas>
-    </div>
-  </div>
-
-  <!-- ===== LOBBY / RECHERCHE DE JOUEURS ===== -->
-  <div id="lobbyOverlay" class="overlay hidden">
-    <div class="lobby-card">
-      <div class="brand-badge" id="lobbyBadge">RECHERCHE DE JOUEURS</div>
-      <h2 id="lobbyTitle" class="lobby-title">En attente de joueurs...</h2>
-      <p id="lobbySubtitle" class="subtitle">Si personne n'est trouvé, la partie démarre automatiquement avec des IA.</p>
-
-      <div id="roomCodeBox" class="room-code-box hidden">
-        <span class="rc-label">CODE DU SALON</span>
-        <div class="rc-row">
-          <strong id="roomCodeVal">----</strong>
-          <button type="button" id="copyLinkBtn" class="btn-secondary small">Copier le lien</button>
-        </div>
-      </div>
-
-      <div id="lobbyPlayers" class="lobby-players"></div>
-
-      <div id="lobbyCountdown" class="lobby-countdown hidden"></div>
-
-      <div class="lobby-actions">
-        <button type="button" id="lobbyStartBtn" class="btn-primary">LANCER (COMPLÉTER AVEC IA)</button>
-        <button type="button" id="lobbyCancelBtn" class="btn-secondary">ANNULER</button>
-      </div>
     </div>
   </div>
 

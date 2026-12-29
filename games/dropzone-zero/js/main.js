@@ -170,26 +170,31 @@ function showEndScreen(stats) {
 
 const game = new Game(updateHUD, showBanner, addKillFeed, showEndScreen);
 const renderer = new Renderer(canvas, minimapCanvas, bigMapCanvas);
-const lobbyOverlay = $('lobbyOverlay');
+const inlineLobby = $('inlineLobby');
 
 const mp = new MultiplayerManager({
   onStatus: (msg) => setNetStatus(msg),
   onFallbackAI: (reason) => {
-    lobbyOverlay.classList.add('hidden');
+    inlineLobby.classList.add('hidden');
+    $('roomCodeBox').classList.add('hidden');
+    $('playBtn').classList.remove('hidden');
     setNetStatus('');
     launchOfflineMatch('solo');
     showBanner(reason, 3.8);
   },
   onLobbyUpdate: ({ role, roomCode, isPublic, players, countdown }) => {
-    menuOverlay.classList.add('hidden');
-    lobbyOverlay.classList.remove('hidden');
-    $('lobbyBadge').textContent = isPublic ? 'MATCHMAKING EN LIGNE' : 'SALON PRIVÉ AMI';
-    $('lobbyTitle').textContent =
+    // Stay right inside the same menu interface — no separate page!
+    inlineLobby.classList.remove('hidden');
+    $('playBtn').classList.add('hidden');
+    setNetStatus('');
+
+    $('ilTitle').textContent =
       players.length > 1
-        ? `${players.length} joueur(s) connecté(s) !`
+        ? `${players.length} joueur(s) connecté(s)`
         : isPublic
-          ? 'Recherche de joueurs en ligne...'
+          ? 'Recherche de joueurs...'
           : 'En attente de ton ami...';
+
     const showCode = !isPublic && roomCode && roomCode !== 'PUBLIC';
     $('roomCodeBox').classList.toggle('hidden', !showCode);
     if (showCode) $('roomCodeVal').textContent = roomCode;
@@ -199,15 +204,15 @@ const mp = new MultiplayerManager({
         (p) => `
         <div class="lobby-player">
           <span>${escapeHtml(p.name)}</span>
-          <span class="lp-tag">${p.isHost ? '👑 Hôte' : '✓ Prêt'}</span>
+          <span class="lp-tag">${p.isHost ? '👑' : '✓'}</span>
         </div>`
       )
       .join('');
 
-    const cdEl = $('lobbyCountdown');
+    const cdEl = $('ilCountdown');
     if (isPublic && countdown > 0) {
       cdEl.classList.remove('hidden');
-      cdEl.textContent = `Lancement auto (avec IA pour compléter) dans ${countdown}s...`;
+      cdEl.textContent = `${countdown}s → IA`;
     } else {
       cdEl.classList.add('hidden');
     }
@@ -218,7 +223,9 @@ const mp = new MultiplayerManager({
   onStartMatch: (payload) => {
     audio.unlock();
     $('killFeed').innerHTML = '';
-    lobbyOverlay.classList.add('hidden');
+    inlineLobby.classList.add('hidden');
+    $('roomCodeBox').classList.add('hidden');
+    $('playBtn').classList.remove('hidden');
     menuOverlay.classList.add('hidden');
     endOverlay.classList.add('hidden');
     hud.classList.remove('hidden');
@@ -237,7 +244,9 @@ game.mp = mp;
 function launchOfflineMatch(mode = selectedMode) {
   audio.unlock();
   $('killFeed').innerHTML = '';
-  lobbyOverlay.classList.add('hidden');
+  inlineLobby.classList.add('hidden');
+  $('roomCodeBox').classList.add('hidden');
+  $('playBtn').classList.remove('hidden');
   menuOverlay.classList.add('hidden');
   endOverlay.classList.add('hidden');
   hud.classList.remove('hidden');
@@ -252,7 +261,9 @@ function launchOfflineMatch(mode = selectedMode) {
 function launchHostMatch() {
   audio.unlock();
   $('killFeed').innerHTML = '';
-  lobbyOverlay.classList.add('hidden');
+  inlineLobby.classList.add('hidden');
+  $('roomCodeBox').classList.add('hidden');
+  $('playBtn').classList.remove('hidden');
   menuOverlay.classList.add('hidden');
   endOverlay.classList.add('hidden');
   hud.classList.remove('hidden');
@@ -322,8 +333,10 @@ $('copyLinkBtn').addEventListener('click', () => {
 $('lobbyStartBtn').addEventListener('click', launchHostMatch);
 $('lobbyCancelBtn').addEventListener('click', () => {
   mp.cleanup();
-  lobbyOverlay.classList.add('hidden');
-  menuOverlay.classList.remove('hidden');
+  inlineLobby.classList.add('hidden');
+  $('roomCodeBox').classList.add('hidden');
+  $('playBtn').classList.remove('hidden');
+  setNetStatus('');
 });
 
 $('playBtn').addEventListener('click', startNewMatch);
@@ -332,7 +345,9 @@ $('menuBtn').addEventListener('click', () => {
   mp.cleanup();
   endOverlay.classList.add('hidden');
   hud.classList.add('hidden');
-  lobbyOverlay.classList.add('hidden');
+  inlineLobby.classList.add('hidden');
+  $('roomCodeBox').classList.add('hidden');
+  $('playBtn').classList.remove('hidden');
   menuOverlay.classList.remove('hidden');
   game.returnToMenu();
 });
