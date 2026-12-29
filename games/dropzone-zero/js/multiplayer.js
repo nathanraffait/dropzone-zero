@@ -208,6 +208,13 @@ export class MultiplayerManager {
     this.cb.onFallbackAI('Aucun joueur trouvé — lancement avec des IA !');
   }
 
+  startCountdown(seconds = 10) {
+    if (this.role !== 'host') return;
+    this._startCountdown(seconds);
+    this._broadcastLobby();
+    this._emitLobby();
+  }
+
   _startCountdown(seconds) {
     clearInterval(this.countdownTimer);
     this.countdown = seconds;

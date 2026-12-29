@@ -27,41 +27,36 @@
           <span>MODE</span>
           <div class="segmented" id="modeSelect">
             <button type="button" data-mode="solo" class="active">Solo</button>
-            <button type="button" data-mode="duo">Duo (Code)</button>
+            <button type="button" data-mode="duo">Duo</button>
           </div>
         </div>
       </div>
 
-      <!-- Duo room panel (shown when mode === 'duo') -->
-      <div id="friendPanel" class="friend-panel hidden">
-        <div class="friend-row">
-          <button type="button" id="createRoomBtn" class="btn-secondary small">Créer un salon</button>
-          <span class="friend-or">ou</span>
-          <input id="joinCodeInput" type="text" maxlength="7" placeholder="Code (ex: AB12)" class="code-input" />
-          <button type="button" id="joinRoomBtn" class="btn-secondary small">Rejoindre</button>
-        </div>
-        <div id="friendTeamRow" class="friend-team-row">
-          <label><input type="checkbox" id="sameTeamCheck" checked /> Jouer en co-op (même équipe)</label>
-        </div>
-        <div id="roomCodeBox" class="room-code-box hidden">
-          <span class="rc-label">CODE DU SALON</span>
-          <div class="rc-row">
-            <strong id="roomCodeVal">----</strong>
-            <button type="button" id="copyLinkBtn" class="btn-secondary small">Copier le lien</button>
+      <!-- Duo panel: auto-created code on left, join input on right -->
+      <div id="duoPanel" class="duo-panel hidden">
+        <div class="duo-cols">
+          <div class="duo-col">
+            <span class="duo-col-label">TON CODE DUO</span>
+            <div class="duo-code-row">
+              <strong id="roomCodeVal" class="duo-code">····</strong>
+              <button type="button" id="copyLinkBtn" class="btn-secondary small">Copier le lien</button>
+            </div>
+            <div id="duoStatus" class="duo-status">En attente d'un partenaire (1/2)</div>
           </div>
-        </div>
-      </div>
 
-      <!-- Inline matchmaking / connected players bar (no separate page!) -->
-      <div id="inlineLobby" class="inline-lobby hidden">
-        <div class="il-top">
-          <span id="ilTitle">Recherche de joueurs...</span>
-          <span id="ilCountdown" class="il-timer"></span>
-        </div>
-        <div id="lobbyPlayers" class="il-players"></div>
-        <div class="il-actions">
-          <button type="button" id="lobbyStartBtn" class="btn-secondary small accent-btn">Lancer maintenant</button>
-          <button type="button" id="lobbyCancelBtn" class="btn-secondary small">Annuler</button>
+          <div class="duo-divider" aria-hidden="true"></div>
+
+          <div class="duo-col">
+            <span class="duo-col-label">REJOINDRE UN DUO</span>
+            <div class="duo-join-row">
+              <input id="joinCodeInput" type="text" maxlength="4" placeholder="AB12" class="code-input" autocomplete="off" />
+              <button type="button" id="joinRoomBtn" class="btn-secondary small">Rejoindre</button>
+            </div>
+            <div class="duo-team-toggle" id="duoTeamToggle">
+              <button type="button" data-team="coop" class="active">Co-op</button>
+              <button type="button" data-team="vs">1v1</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -78,6 +73,15 @@
           <path d="M5 12h14M13 5l7 7-7 7" />
         </svg>
       </button>
+
+      <!-- Compact matchmaking status bar directly UNDER the button -->
+      <div id="matchBar" class="match-bar hidden">
+        <div class="match-bar-info">
+          <strong id="matchPlayersText">Recherche de joueurs... 1/24</strong>
+          <span id="matchCountdownText">Lancement dans 10s... complété par des IA</span>
+        </div>
+        <button type="button" id="cancelMatchBtn" class="btn-secondary small">Annuler</button>
+      </div>
 
       <div class="controls-legend">
         <div><kbd>ZQSD</kbd> / <kbd>WASD</kbd> Bouger</div>
