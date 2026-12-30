@@ -41,6 +41,7 @@ export class CapitalEmpireGame {
     this.lastRolledDouble = false;
     this.pendingDebt = null; // { amount, creditorId, reason }
     this.lastCard = null;    // { deck: 'news'|'unexpected', card, playerName }
+    this.lastSecondaryMove = null;
     this.winnerId = null;
     this.logs = [];
     this._logSeq = 1;
@@ -78,6 +79,7 @@ export class CapitalEmpireGame {
     this.lastRolledDouble = false;
     this.pendingDebt = null;
     this.lastCard = null;
+    this.lastSecondaryMove = null;
     this.winnerId = null;
     this.turnNumber = 1;
     this.logs = [];
@@ -500,6 +502,132 @@ export class CapitalEmpireGame {
   }
 
   // ===== DÉS & DÉPLACEMENT =====
+  grantPassStartBonus(playerId) {
+    const player = this.players[playerId];
+    if (!player || player.bankrupt) return false;
+    player.money += 200;
+    this.log({
+      kind: 'good',
+      icon: '🏁',
+      playerId: player.id,
+      html: `${bName(player.name)} passe par le Départ ${bGain('+200 M')}`,
+    });
+    return true;
+  }
+
+  _buildForwardPath(fromPos, steps) {
+    const path = [];
+    for (let i = 1; i <= steps; i++) {
+      path.push((fromPos + i) % 40);
+    }
+    const toPos = path.length ? path[path.length - 1] : fromPos;
+    const passedStart = steps > 0 && path.includes(0);
+    return { path, toPos, passedStart };
+  }
+
+  rollDicePrepared() {
+    if (this.phase !== 'await_roll') return null;
+    const player = this.currentPlayer;
+    const d1 = 1 + Math.floor(Math.random() * 6);
+    const d2 = 1 + Math.floor(Math.random() * 6);
+    const sum = d1 + d2;
+    const isDouble = d1 === d2;
+    this.dice = [d1, d2];
+    this.lastCard = null;
+    this.lastSecondaryMove = null;
+
+    const fromPos = player.position;
+
+    if (player.inCustoms) {
+      if (isDouble) {
+        player.inCustoms = false;
+        player.customsTurns = 0;
+        this.lastRolledDouble = false;
+        this.log({
+          kind: 'good',
+          icon: '🎲',
+          playerId: player.id,
+          html: `${bName(player.name)} fait ${bGold(`${d1}-${d2}`)} et sort de la Douane !`,
+        });
+        this.phase = 'moving';
+        return { d1, d2, sum, isDouble, playerId: player.id, outcome: 'move', fromPos, ...this._buildForwardPath(fromPos, sum) };
+      }
+
+      player.customsTurns++;
+      if (player.customsTurns >= 3) {
+        this.log({
+          kind: 'alert',
+          icon: '🛂',
+          playerId: player.id,
+          html: `${bName(player.name)} rate son 3e essai (${d1}-${d2}) ${bLoss('-50 M')}`,
+        });
+        player.inCustoms = false;
+        player.customsTurns = 0;
+        this.lastRolledDouble = false;
+        if (!this._chargePlayer(player, 50, null, 'Amende douanière') || this.phase === 'debt' || player.bankrupt || this.phase === 'game_over') {
+          return { d1, d2, sum, isDouble, playerId: player.id, outcome: 'debt', fromPos, toPos: fromPos, path: [], passedStart: false };
+        }
+        this.phase = 'moving';
+        return { d1, d2, sum, isDouble, playerId: player.id, outcome: 'move', fromPos, ...this._buildForwardPath(fromPos, sum) };
+      }
+
+      this.lastRolledDouble = false;
+      this.log({
+        kind: 'info',
+        icon: '🛂',
+        playerId: player.id,
+        html: `${bName(player.name)} fait ${d1}-${d2} — bloqué en Douane (${player.customsTurns}/3)`,
+      });
+      this.phase = 'await_end';
+      return { d1, d2, sum, isDouble, playerId: player.id, outcome: 'stayed', fromPos, toPos: fromPos, path: [], passedStart: false };
+    }
+
+    if (isDouble) {
+      this.doublesCount++;
+      this.lastRolledDouble = true;
+      if (this.doublesCount >= 3) {
+        this.log({
+          kind: 'alert',
+          icon: '🚨',
+          playerId: player.id,
+          html: `${bName(player.name)} enchaîne 3 doubles (${d1}-${d2}) !`,
+        });
+        this.sendToCustoms(player);
+        return { d1, d2, sum, isDouble, playerId: player.id, outcome: 'go_customs', fromPos, toPos: 10, path: [], passedStart: false };
+      }
+      this.log({
+        kind: 'good',
+        icon: '🎲',
+        playerId: player.id,
+        html: `${bName(player.name)} lance <b>${d1} + ${d2} = ${sum}</b> ${bGold('Double !')}`,
+      });
+    } else {
+      this.doublesCount = 0;
+      this.lastRolledDouble = false;
+      this.log({
+        kind: 'info',
+        icon: '🎲',
+        playerId: player.id,
+        html: `${bName(player.name)} lance <b>${d1} + ${d2} = ${sum}</b>`,
+      });
+    }
+
+    this.phase = 'moving';
+    return { d1, d2, sum, isDouble, playerId: player.id, outcome: 'move', fromPos, ...this._buildForwardPath(fromPos, sum) };
+  }
+
+  completeRollMove(playerId, toPos, startBonusAlreadyGranted = false) {
+    const player = this.players[playerId];
+    if (!player || player.bankrupt) return;
+    if (!startBonusAlreadyGranted && toPos < player.position) {
+      this.grantPassStartBonus(playerId);
+    }
+    player.position = toPos;
+    this.lastCard = null;
+    this.lastSecondaryMove = null;
+    this.resolveTile(player, toPos);
+  }
+
   rollDice() {
     if (this.phase !== 'await_roll') return null;
     const player = this.currentPlayer;
@@ -682,6 +810,7 @@ export class CapitalEmpireGame {
     }
 
     if (tile.type === 'go_customs') {
+      this.lastSecondaryMove = { playerId: player.id, fromPos: tileIndex, toPos: 10, kind: 'customs', delta: 0 };
       this.sendToCustoms(player);
       return;
     }
@@ -739,14 +868,18 @@ export class CapitalEmpireGame {
       return;
     }
     if (ef.type === 'customs') {
+      this.lastSecondaryMove = { playerId: player.id, fromPos: player.position, toPos: 10, kind: 'customs', delta: 0 };
       this.sendToCustoms(player);
       return;
     }
     if (ef.type === 'move') {
+      this.lastSecondaryMove = { playerId: player.id, fromPos: player.position, toPos: ef.target, kind: 'move', delta: 0 };
       this._movePlayerTo(player, ef.target, ef.passStart);
       return;
     }
     if (ef.type === 'move_rel') {
+      const targetPos = (player.position + ef.delta + 40) % 40;
+      this.lastSecondaryMove = { playerId: player.id, fromPos: player.position, toPos: targetPos, kind: 'move_rel', delta: ef.delta };
       this._movePlayerBy(player, ef.delta);
       return;
     }
@@ -979,6 +1112,7 @@ export class CapitalEmpireGame {
         this.toggleMortgage(bot.id, tile.index);
       }
     }
+    const builtTiles = [];
     let built = 0;
     while (built < 4) {
       const buildable = this.getOwnedTiles(bot.id)
@@ -986,8 +1120,10 @@ export class CapitalEmpireGame {
         .sort((a, b) => b.price - a.price)[0];
       if (!buildable) break;
       this.buildOnTile(bot.id, buildable.index);
+      builtTiles.push(buildable.index);
       built++;
     }
+    return builtTiles;
   }
 
   getNetWorth(playerId) {

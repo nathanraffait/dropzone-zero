@@ -1,5 +1,5 @@
 import { TILES, COUNTRIES, PLAYER_PRESETS } from './board.js';
-import { CapitalEmpireGame, isOwnableTile } from './game.js?v=2';
+import { CapitalEmpireGame, isOwnableTile } from './game.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 
@@ -8,9 +8,217 @@ const game = new CapitalEmpireGame();
 let setupMode = 'solo';
 let setupCount = 4;
 let selectedTileIdx = 1;
-let isRolling = false;
+let landedTileIdx = null;
+let isAnimating = false;
+let matchGen = 0;
 let botTimer = null;
 let cardAutoCloseTimer = null;
+let diceDoubleTimer = null;
+
+// États visuels / animations
+const visualPositions = new Map();
+const hoppingPlayerIds = new Set();
+const displayedMoney = new Map();
+const lastKnownMoney = new Map();
+const moneyRafs = new Map();
+const pendingBldgPop = new Set();
+const floatCountsByTile = new Map();
+
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+
+function cancelAllAnimations() {
+  matchGen++;
+  clearTimeout(botTimer);
+  clearTimeout(cardAutoCloseTimer);
+  clearTimeout(diceDoubleTimer);
+  for (const raf of moneyRafs.values()) cancelAnimationFrame(raf);
+  moneyRafs.clear();
+  isAnimating = false;
+  hoppingPlayerIds.clear();
+  pendingBldgPop.clear();
+  floatCountsByTile.clear();
+  const fx = $('boardFxLayer');
+  if (fx) fx.innerHTML = '';
+  const d1 = $('die1');
+  const d2 = $('die2');
+  if (d1) d1.classList.remove('rolling', 'rolling-phys', 'die-impact', 'die-double');
+  if (d2) d2.classList.remove('rolling', 'rolling-phys', 'die-impact', 'die-double');
+  const tag = $('diceDoubleTag');
+  if (tag) tag.classList.add('hidden');
+}
+
+function getTileCenterInBoard(tileIndex) {
+  const tileEl = boardEl.querySelector(`.tile[data-index="${tileIndex}"]`);
+  if (!tileEl) return null;
+  const br = boardEl.getBoundingClientRect();
+  const tr = tileEl.getBoundingClientRect();
+  return { x: tr.left - br.left + tr.width / 2, y: tr.top - br.top + tr.height / 2 };
+}
+
+function spawnTrailOnTile(tileIndex, color) {
+  const fx = $('boardFxLayer');
+  const pt = getTileCenterInBoard(tileIndex);
+  if (!fx || !pt) return;
+  const el = document.createElement('div');
+  el.className = 'pawn-trail';
+  el.style.left = `${pt.x}px`;
+  el.style.top = `${pt.y}px`;
+  el.style.setProperty('--trail-color', color || '#fbbf24');
+  fx.appendChild(el);
+  setTimeout(() => el.remove(), 420);
+}
+
+function spawnBoardFloat(tileIndex, text, kind = 'gold') {
+  const fx = $('boardFxLayer');
+  const pt = getTileCenterInBoard(tileIndex);
+  if (!fx || !pt) return;
+  const count = floatCountsByTile.get(tileIndex) || 0;
+  floatCountsByTile.set(tileIndex, count + 1);
+  const el = document.createElement('div');
+  el.className = `board-float-text ${kind}`;
+  el.textContent = text;
+  el.style.left = `${pt.x}px`;
+  el.style.top = `${pt.y - 10 - (count % 3) * 18}px`;
+  fx.appendChild(el);
+  setTimeout(() => {
+    el.remove();
+    const curC = floatCountsByTile.get(tileIndex) || 1;
+    if (curC <= 1) floatCountsByTile.delete(tileIndex);
+    else floatCountsByTile.set(tileIndex, curC - 1);
+  }, 1200);
+}
+
+function flashTilePurchase(tileIndex, color) {
+  const tileEl = boardEl.querySelector(`.tile[data-index="${tileIndex}"]`);
+  if (!tileEl) return;
+  tileEl.style.setProperty('--flash-color', color || '#fbbf24');
+  tileEl.classList.remove('tile-flash-buy');
+  void tileEl.offsetWidth;
+  tileEl.classList.add('tile-flash-buy');
+  setTimeout(() => tileEl.classList.remove('tile-flash-buy'), 760);
+}
+
+function popTileBuilding(tileIndex) {
+  pendingBldgPop.add(tileIndex);
+  setTimeout(() => pendingBldgPop.delete(tileIndex), 520);
+}
+
+function triggerDoubleHalo() {
+  const d1 = $('die1');
+  const d2 = $('die2');
+  const tag = $('diceDoubleTag');
+  if (d1) {
+    d1.classList.remove('die-double');
+    void d1.offsetWidth;
+    d1.classList.add('die-double');
+  }
+  if (d2) {
+    d2.classList.remove('die-double');
+    void d2.offsetWidth;
+    d2.classList.add('die-double');
+  }
+  if (tag) {
+    tag.classList.add('hidden');
+    void tag.offsetWidth;
+    tag.classList.remove('hidden');
+    clearTimeout(diceDoubleTimer);
+    diceDoubleTimer = setTimeout(() => tag.classList.add('hidden'), 1120);
+  }
+}
+
+function buildPlayersListDOM() {
+  const list = $('playersList');
+  list.innerHTML = '';
+  for (const p of game.players) {
+    const div = document.createElement('div');
+    div.className = 'p-card';
+    div.dataset.playerId = String(p.id);
+    div.innerHTML = `
+      <span class="p-avatar" style="background:${p.color}">${p.icon}</span>
+      <div class="p-info">
+        <div class="p-name">${p.name}${p.isBot ? ' · IA' : ''}</div>
+        <div class="p-meta" data-pmeta="${p.id}"></div>
+      </div>
+      <div class="p-money-wrap" data-pmoneywrap="${p.id}">
+        <div class="p-money" data-pmoney="${p.id}">${p.money} M</div>
+      </div>
+    `;
+    list.appendChild(div);
+  }
+}
+
+function animatePlayerMoney(p, targetVal, delta, goldStyle = false) {
+  const prevRaf = moneyRafs.get(p.id);
+  if (prevRaf) cancelAnimationFrame(prevRaf);
+
+  const fromVal = displayedMoney.has(p.id) ? displayedMoney.get(p.id) : targetVal - delta;
+  const start = performance.now();
+  const duration = 420;
+  const moneyEl = document.querySelector(`[data-pmoney="${p.id}"]`);
+  const isGain = delta > 0;
+  const kind = goldStyle ? 'gold' : isGain ? 'gain' : 'loss';
+
+  if (moneyEl && !p.bankrupt) {
+    moneyEl.classList.remove('bump-up', 'bump-down');
+    void moneyEl.offsetWidth;
+    moneyEl.classList.add(isGain ? 'bump-up' : 'bump-down');
+    setTimeout(() => moneyEl.classList.remove('bump-up', 'bump-down'), 520);
+  }
+
+  // Float à côté du solde dans le panneau latéral
+  const wrap = document.querySelector(`[data-pmoneywrap="${p.id}"]`);
+  const label = `${isGain ? '+' : ''}${delta} M`;
+  if (wrap) {
+    const sf = document.createElement('span');
+    sf.className = `side-money-float ${kind}`;
+    sf.textContent = label;
+    wrap.appendChild(sf);
+    setTimeout(() => sf.remove(), 1020);
+  }
+
+  // Float au-dessus du pion sur le plateau
+  const tileIdx = visualPositions.get(p.id) ?? p.position;
+  spawnBoardFloat(tileIdx, label, kind);
+
+  const tick = (now) => {
+    const u = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - u, 3);
+    const curVal = Math.round(fromVal + (targetVal - fromVal) * eased);
+    displayedMoney.set(p.id, curVal);
+    if (moneyEl) moneyEl.textContent = p.bankrupt ? '—' : `${curVal} M`;
+    const activeMoneyEl = document.getElementById('activeBannerMoney');
+    if (activeMoneyEl && game.currentPlayer && game.currentPlayer.id === p.id) {
+      activeMoneyEl.textContent = `${curVal} M`;
+    }
+    if (u < 1) {
+      moneyRafs.set(p.id, requestAnimationFrame(tick));
+    } else {
+      displayedMoney.set(p.id, targetVal);
+      moneyRafs.delete(p.id);
+    }
+  };
+  moneyRafs.set(p.id, requestAnimationFrame(tick));
+}
+
+function syncAllMoneyCounters(silent = false, goldPlayerId = null) {
+  for (const p of game.players) {
+    const moneyEl = document.querySelector(`[data-pmoney="${p.id}"]`);
+    if (silent || !lastKnownMoney.has(p.id)) {
+      lastKnownMoney.set(p.id, p.money);
+      displayedMoney.set(p.id, p.money);
+      if (moneyEl) moneyEl.textContent = p.bankrupt ? '—' : `${p.money} M`;
+      continue;
+    }
+    const prev = lastKnownMoney.get(p.id);
+    if (p.money !== prev) {
+      const delta = p.money - prev;
+      lastKnownMoney.set(p.id, p.money);
+      animatePlayerMoney(p, p.money, delta, p.id === goldPlayerId);
+    } else if (moneyEl && p.bankrupt) {
+      moneyEl.textContent = '—';
+    }
+  }
+}
 
 // État de négociation / échange
 let tradeState = {
@@ -60,8 +268,7 @@ $('countSelect').querySelectorAll('button').forEach((btn) => {
 });
 
 function startNewMatch() {
-  clearTimeout(botTimer);
-  clearTimeout(cardAutoCloseTimer);
+  cancelAllAnimations();
   $('cardModal').classList.add('hidden');
   $('endOverlay').classList.add('hidden');
 
@@ -79,7 +286,16 @@ function startNewMatch() {
   }
 
   game.startGame({ playerConfigs: configs });
+  visualPositions.clear();
+  lastKnownMoney.clear();
+  displayedMoney.clear();
+  for (const p of game.players) {
+    visualPositions.set(p.id, p.position);
+  }
   selectedTileIdx = 1;
+  landedTileIdx = null;
+  buildPlayersListDOM();
+  syncAllMoneyCounters(true);
   $('setupOverlay').classList.add('hidden');
   $('gameLayout').classList.remove('hidden');
   renderAll();
@@ -90,8 +306,7 @@ $('startBtn').addEventListener('click', startNewMatch);
 $('replayBtn').addEventListener('click', startNewMatch);
 
 function returnToSetup() {
-  clearTimeout(botTimer);
-  clearTimeout(cardAutoCloseTimer);
+  cancelAllAnimations();
   $('cardModal').classList.add('hidden');
   $('endOverlay').classList.add('hidden');
   $('gameLayout').classList.add('hidden');
@@ -173,6 +388,7 @@ function renderBoardState() {
     const el = boardEl.querySelector(`.tile[data-index="${tile.index}"]`);
     if (!el) continue;
     el.classList.toggle('selected', tile.index === selectedTileIdx);
+    el.classList.toggle('tile-landed', tile.index === landedTileIdx);
 
     const prop = game.getProperty(tile.index);
     el.classList.toggle('mortgaged', !!(prop && prop.mortgaged));
@@ -189,9 +405,19 @@ function renderBoardState() {
 
     const bldgEl = el.querySelector(`[data-bldg="${tile.index}"]`);
     if (bldgEl && prop) {
-      if (prop.level === 5) bldgEl.textContent = '🏙';
-      else if (prop.level > 0) bldgEl.textContent = '🏠'.repeat(prop.level);
-      else bldgEl.textContent = '';
+      const pop = pendingBldgPop.has(tile.index);
+      if (prop.level === 5) {
+        bldgEl.innerHTML = `<span class="bldg-icon${pop ? ' bldg-pop' : ''}">🏙</span>`;
+      } else if (prop.level > 0) {
+        let html = '';
+        for (let i = 0; i < prop.level; i++) {
+          const isNewest = pop && i === prop.level - 1;
+          html += `<span class="bldg-icon${isNewest ? ' bldg-pop' : ''}">🏠</span>`;
+        }
+        bldgEl.innerHTML = html;
+      } else {
+        bldgEl.innerHTML = '';
+      }
     }
 
     const pawnsEl = el.querySelector(`[data-pawns="${tile.index}"]`);
@@ -201,10 +427,12 @@ function renderBoardState() {
   const cur = game.currentPlayer;
   for (const p of game.players) {
     if (p.bankrupt) continue;
-    const pawnsEl = boardEl.querySelector(`[data-pawns="${p.position}"]`);
+    const pos = visualPositions.has(p.id) ? visualPositions.get(p.id) : p.position;
+    const pawnsEl = boardEl.querySelector(`[data-pawns="${pos}"]`);
     if (!pawnsEl) continue;
     const pawn = document.createElement('div');
-    pawn.className = `pawn ${cur && p.id === cur.id ? 'active-pawn' : ''}`;
+    const isHopping = hoppingPlayerIds.has(p.id);
+    pawn.className = `pawn ${cur && p.id === cur.id ? 'active-pawn' : ''} ${isHopping ? 'pawn-hop' : ''}`;
     pawn.style.background = p.color;
     pawn.textContent = p.icon;
     pawn.title = p.name;
@@ -220,14 +448,17 @@ function renderCenterConsole() {
   if (cur) {
     const customsNote = cur.inCustoms ? ' · 🛂 En Douane' : '';
     const botNote = cur.isBot ? ' (IA)' : '';
+    const shownMoney = displayedMoney.has(cur.id) ? displayedMoney.get(cur.id) : cur.money;
     $('activePlayerBanner').innerHTML = `
       <span class="pawn active-pawn" style="background:${cur.color};width:20px;height:20px;font-size:11px;">${cur.icon}</span>
-      <span>${cur.name}${botNote} — <strong style="color:#fde68a">${cur.money} M</strong>${customsNote}</span>
+      <span>${cur.name}${botNote} — <strong id="activeBannerMoney" style="color:#fde68a">${shownMoney} M</strong>${customsNote}</span>
     `;
   }
 
-  renderDie($('die1'), game.dice[0]);
-  renderDie($('die2'), game.dice[1]);
+  if (!isAnimating) {
+    renderDie($('die1'), game.dice[0]);
+    renderDie($('die2'), game.dice[1]);
+  }
 
   const debtEl = $('debtBanner');
   if (game.phase === 'debt' && game.pendingDebt) {
@@ -244,20 +475,26 @@ function renderCenterConsole() {
 
   if (cur && cur.isBot) {
     actions.innerHTML = `<span class="muted-xs">${cur.name} réfléchit…</span>`;
+  } else if (game.phase === 'moving') {
+    const movingBtn = makeBtn('🎲 Déplacement…', 'btn-primary', () => {});
+    movingBtn.disabled = true;
+    actions.appendChild(movingBtn);
   } else if (game.phase === 'await_roll') {
     const rollBtn = makeBtn('🎲 Lancer les dés', 'btn-primary', performRoll);
-    if (isRolling) rollBtn.disabled = true;
+    if (isAnimating) rollBtn.disabled = true;
     actions.appendChild(rollBtn);
     if (cur.inCustoms) {
       const payBtn = makeBtn('Payer 50 M', 'btn-secondary', () => {
         if (game.payCustomsFine()) renderAll();
       });
-      payBtn.disabled = cur.money < 50;
+      payBtn.disabled = cur.money < 50 || isAnimating;
       actions.appendChild(payBtn);
       if (cur.customsPasses > 0) {
-        actions.appendChild(makeBtn('Laissez-passer', 'btn-secondary', () => {
+        const passBtn = makeBtn('Laissez-passer', 'btn-secondary', () => {
           if (game.useCustomsPass()) renderAll();
-        }));
+        });
+        passBtn.disabled = isAnimating;
+        actions.appendChild(passBtn);
       }
     }
   } else if (game.phase === 'await_buy') {
@@ -265,6 +502,7 @@ function renderCenterConsole() {
     const buyBtn = makeBtn(`Acheter (${tile.price} M)`, 'btn-primary', () => {
       if (game.buyCurrentTile()) {
         selectedTileIdx = tile.index;
+        flashTilePurchase(tile.index, cur.color);
         renderAll();
       }
     });
@@ -320,21 +558,23 @@ function makeBtn(text, cls, onClick) {
 function renderSidePanel() {
   const cur = game.currentPlayer;
   const list = $('playersList');
-  list.innerHTML = '';
+  if (list.children.length !== game.players.length) {
+    buildPlayersListDOM();
+  }
   for (const p of game.players) {
     const ownedCount = game.getOwnedTiles(p.id).length;
-    const div = document.createElement('div');
-    div.className = `p-card ${cur && p.id === cur.id ? 'active' : ''} ${p.bankrupt ? 'bankrupt' : ''}`;
-    div.innerHTML = `
-      <span class="p-avatar" style="background:${p.color}">${p.icon}</span>
-      <div class="p-info">
-        <div class="p-name">${p.name}${p.isBot ? ' · IA' : ''}</div>
-        <div class="p-meta">${p.bankrupt ? 'Faillite' : `${ownedCount} bien${ownedCount > 1 ? 's' : ''}${p.inCustoms ? ' · Douane' : ''}${p.customsPasses > 0 ? ` · 🎫×${p.customsPasses}` : ''}`}</div>
-      </div>
-      <div class="p-money">${p.bankrupt ? '—' : `${p.money} M`}</div>
-    `;
-    list.appendChild(div);
+    const card = list.querySelector(`.p-card[data-player-id="${p.id}"]`);
+    if (!card) continue;
+    card.classList.toggle('active', !!(cur && p.id === cur.id));
+    card.classList.toggle('bankrupt', !!p.bankrupt);
+    const metaEl = card.querySelector(`[data-pmeta="${p.id}"]`);
+    if (metaEl) {
+      metaEl.textContent = p.bankrupt
+        ? 'Faillite'
+        : `${ownedCount} bien${ownedCount > 1 ? 's' : ''}${p.inCustoms ? ' · Douane' : ''}${p.customsPasses > 0 ? ` · 🎫×${p.customsPasses}` : ''}`;
+    }
   }
+  syncAllMoneyCounters(false);
 
   // Mes biens (du joueur courant si humain)
   const ownedWrap = $('ownedChips');
@@ -365,7 +605,7 @@ function renderSidePanel() {
   const tradeBtn = $('openTradeBtn');
   if (tradeBtn) {
     const others = game.getActivePlayers().filter((p) => cur && p.id !== cur.id);
-    tradeBtn.disabled = !cur || cur.isBot || game.phase === 'game_over' || others.length === 0;
+    tradeBtn.disabled = isAnimating || !cur || cur.isBot || game.phase === 'game_over' || others.length === 0;
   }
 
   renderInspector();
@@ -430,7 +670,10 @@ function renderInspector() {
   if (cur && !cur.isBot && prop.ownerId === cur.id && game.phase !== 'game_over') {
     if (tile.type === 'city') {
       const bBtn = makeBtn(`+ Bâtir (${tile.buildCost} M)`, 'btn-secondary', () => {
-        if (game.buildOnTile(cur.id, tile.index)) renderAll();
+        if (game.buildOnTile(cur.id, tile.index)) {
+          popTileBuilding(tile.index);
+          renderAll();
+        }
       });
       bBtn.disabled = !game.canBuild(cur.id, tile.index);
       deedActions.appendChild(bBtn);
@@ -474,10 +717,17 @@ function maybeShowCardModal(autoClose = false) {
   $('cardTitle').textContent = card.title;
   $('cardText').textContent = card.text;
   $('cardPlayer').textContent = `Tirée par ${playerName}`;
+  const cardEl = $('cardModal').querySelector('.event-card');
+  if (cardEl) {
+    cardEl.classList.remove('card-flip-in');
+    void cardEl.offsetWidth;
+    cardEl.classList.add('card-flip-in');
+  }
   $('cardModal').classList.remove('hidden');
 
   if (autoClose) {
-    cardAutoCloseTimer = setTimeout(() => $('cardModal').classList.add('hidden'), 1400);
+    clearTimeout(cardAutoCloseTimer);
+    cardAutoCloseTimer = setTimeout(() => $('cardModal').classList.add('hidden'), 1550);
   }
 }
 
@@ -486,41 +736,166 @@ $('closeCardBtn').addEventListener('click', () => {
   $('cardModal').classList.add('hidden');
 });
 
-// ===== DICE ROLL & BOT TURN FLOW =====
-function performRoll() {
-  if (isRolling || game.phase !== 'await_roll') return;
-  isRolling = true;
-  $('die1').classList.add('rolling');
-  $('die2').classList.add('rolling');
+// ===== DICE ROLL, STEP-BY-STEP MOVEMENT & BOT TURN FLOW =====
+async function animatePawnSteps(player, steps, stepMs = 135, gen) {
+  let prevTile = visualPositions.has(player.id) ? visualPositions.get(player.id) : player.position;
+  for (const stepTile of steps) {
+    if (gen !== matchGen) return false;
+    spawnTrailOnTile(prevTile, player.color);
+    visualPositions.set(player.id, stepTile);
+    hoppingPlayerIds.add(player.id);
+    renderBoardState();
+
+    // Bonus passage / arrêt sur la case Départ
+    if (stepTile === 0) {
+      game.grantPassStartBonus(player.id);
+      syncAllMoneyCounters(false, player.id);
+    }
+
+    prevTile = stepTile;
+    await sleep(stepMs);
+  }
+  hoppingPlayerIds.delete(player.id);
+  return gen === matchGen;
+}
+
+async function performRoll() {
+  if (isAnimating || game.phase !== 'await_roll') return;
+  const player = game.currentPlayer;
+  if (!player || player.bankrupt) return;
+
+  isAnimating = true;
+  const gen = matchGen;
+  const roll = game.rollDicePrepared();
+  if (!roll) {
+    isAnimating = false;
+    return;
+  }
+
   renderCenterConsole();
+  renderSidePanel();
+
+  // Lancer physique des 2 dés (~0.7s)
+  const d1El = $('die1');
+  const d2El = $('die2');
+  d1El.classList.remove('die-impact', 'die-double', 'rolling-phys');
+  d2El.classList.remove('die-impact', 'die-double', 'rolling-phys');
+  void d1El.offsetWidth;
+  d1El.classList.add('rolling-phys');
+  d2El.classList.add('rolling-phys');
 
   const ticks = setInterval(() => {
-    renderDie($('die1'), 1 + Math.floor(Math.random() * 6));
-    renderDie($('die2'), 1 + Math.floor(Math.random() * 6));
-  }, 75);
+    renderDie(d1El, 1 + Math.floor(Math.random() * 6));
+    renderDie(d2El, 1 + Math.floor(Math.random() * 6));
+  }, 70);
 
-  setTimeout(() => {
-    clearInterval(ticks);
-    $('die1').classList.remove('rolling');
-    $('die2').classList.remove('rolling');
-    isRolling = false;
-    game.rollDice();
-    const cur = game.currentPlayer;
-    if (cur) selectedTileIdx = cur.position;
-    renderAll();
-    if (cur) maybeShowCardModal(cur.isBot);
-    if (cur && cur.isBot) scheduleBotIfNeeded(850);
-  }, 420);
+  await sleep(540);
+  clearInterval(ticks);
+  if (gen !== matchGen) return;
+
+  renderDie(d1El, roll.d1);
+  renderDie(d2El, roll.d2);
+  await sleep(160);
+  if (gen !== matchGen) return;
+
+  d1El.classList.remove('rolling-phys');
+  d2El.classList.remove('rolling-phys');
+  void d1El.offsetWidth;
+  d1El.classList.add('die-impact');
+  d2El.classList.add('die-impact');
+  if (roll.isDouble) triggerDoubleHalo();
+
+  // Mettre à jour les soldes (ex: amende douanière 3e essai)
+  syncAllMoneyCounters(false);
+
+  // Déplacement case par case
+  if (roll.outcome === 'move' && roll.path.length > 0) {
+    const ok = await animatePawnSteps(player, roll.path, 135, gen);
+    if (!ok) return;
+    game.completeRollMove(player.id, roll.toPos, roll.passedStart);
+    landedTileIdx = roll.toPos;
+    selectedTileIdx = roll.toPos;
+  } else if (roll.outcome === 'go_customs') {
+    spawnTrailOnTile(roll.fromPos, player.color);
+    visualPositions.set(player.id, 10);
+    hoppingPlayerIds.add(player.id);
+    renderBoardState();
+    await sleep(220);
+    hoppingPlayerIds.delete(player.id);
+    if (gen !== matchGen) return;
+    landedTileIdx = 10;
+    selectedTileIdx = 10;
+  } else {
+    landedTileIdx = player.position;
+  }
+
+  // Mouvement secondaire éventuel (carte événement ou Contrôle Douanier)
+  const sec = game.lastSecondaryMove;
+  const hadCard = !!game.lastCard;
+  if (hadCard) {
+    maybeShowCardModal(player.isBot);
+  }
+  if (sec && sec.playerId === player.id) {
+    game.lastSecondaryMove = null;
+    await sleep(hadCard ? 360 : 200);
+    if (gen !== matchGen) return;
+    if (sec.kind === 'move_rel' && sec.delta !== 0) {
+      const steps = [];
+      const dir = sec.delta > 0 ? 1 : -1;
+      for (let i = 1; i <= Math.abs(sec.delta); i++) {
+        steps.push((sec.fromPos + i * dir + 40) % 40);
+      }
+      const ok = await animatePawnSteps(player, steps, 135, gen);
+      if (!ok) return;
+    } else if (sec.kind === 'move') {
+      const steps = [];
+      let p = sec.fromPos;
+      let guard = 0;
+      while (p !== sec.toPos && guard++ < 40) {
+        p = (p + 1) % 40;
+        steps.push(p);
+      }
+      const stepDelay = steps.length > 10 ? 55 : 95;
+      let prev = visualPositions.get(player.id) ?? sec.fromPos;
+      for (const s of steps) {
+        if (gen !== matchGen) return;
+        spawnTrailOnTile(prev, player.color);
+        visualPositions.set(player.id, s);
+        hoppingPlayerIds.add(player.id);
+        renderBoardState();
+        prev = s;
+        await sleep(stepDelay);
+      }
+      hoppingPlayerIds.delete(player.id);
+    } else if (sec.kind === 'customs') {
+      spawnTrailOnTile(sec.fromPos, player.color);
+      visualPositions.set(player.id, 10);
+      hoppingPlayerIds.add(player.id);
+      renderBoardState();
+      await sleep(220);
+      hoppingPlayerIds.delete(player.id);
+      if (gen !== matchGen) return;
+    }
+    landedTileIdx = player.position;
+    selectedTileIdx = player.position;
+  }
+
+  for (const pl of game.players) {
+    visualPositions.set(pl.id, pl.position);
+  }
+  isAnimating = false;
+  renderAll();
+  if (player && player.isBot) scheduleBotIfNeeded(850);
 }
 
 function scheduleBotIfNeeded(delay = 650) {
   clearTimeout(botTimer);
-  if (game.phase === 'game_over') return;
+  if (game.phase === 'game_over' || isAnimating) return;
   const cur = game.currentPlayer;
   if (!cur || !cur.isBot || cur.bankrupt) return;
 
   botTimer = setTimeout(() => {
-    if (game.phase === 'game_over') return;
+    if (game.phase === 'game_over' || isAnimating) return;
     if (game.phase === 'await_roll') {
       if (cur.inCustoms && cur.customsPasses > 0) {
         game.useCustomsPass();
@@ -535,7 +910,9 @@ function scheduleBotIfNeeded(delay = 650) {
       // Stratégie IA : acheter si trésorerie suffisante avec marge de sécurité
       const reserve = tile.type === 'airport' ? 90 : 120;
       if (cur.money - tile.price >= reserve || (tile.price <= 160 && cur.money >= tile.price)) {
-        game.buyCurrentTile();
+        if (game.buyCurrentTile()) {
+          flashTilePurchase(tile.index, cur.color);
+        }
       } else {
         game.declineBuy();
       }
@@ -544,7 +921,10 @@ function scheduleBotIfNeeded(delay = 650) {
       return;
     }
     if (game.phase === 'await_end') {
-      game.botManagePortfolio(cur);
+      const builtTiles = game.botManagePortfolio(cur);
+      for (const idx of builtTiles || []) {
+        popTileBuilding(idx);
+      }
       game.endTurn();
       renderAll();
       scheduleBotIfNeeded(650);
@@ -693,6 +1073,8 @@ $('submitTradeBtn').addEventListener('click', () => {
     const res = game.evaluateBotTrade(offer);
     if (res.accepted) {
       game.executeTrade(offer);
+      for (const idx of offer.offerTiles) flashTilePurchase(idx, target.color);
+      for (const idx of offer.askTiles) flashTilePurchase(idx, from.color);
       closeTradeModal();
       renderAll();
     } else {
@@ -723,7 +1105,12 @@ $('submitTradeBtn').addEventListener('click', () => {
 
 $('acceptTradeBtn').addEventListener('click', () => {
   if (pendingHumanOffer) {
-    game.executeTrade(pendingHumanOffer);
+    const from = game.players[pendingHumanOffer.fromId];
+    const to = game.players[pendingHumanOffer.toId];
+    if (game.executeTrade(pendingHumanOffer)) {
+      if (to) for (const idx of pendingHumanOffer.offerTiles) flashTilePurchase(idx, to.color);
+      if (from) for (const idx of pendingHumanOffer.askTiles) flashTilePurchase(idx, from.color);
+    }
     pendingHumanOffer = null;
   }
   $('tradeConfirmModal').classList.add('hidden');
