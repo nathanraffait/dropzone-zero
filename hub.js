@@ -66,13 +66,13 @@ liveCount.textContent = `${playableGames.length} jeu${playableGames.length > 1 ?
 function renderThumb(game) {
   if (game.thumbType === 'dropzone') {
     return `
-      <div class="card-thumb" style="background:#101114;">
+      <div class="card-thumb dropzone">
         <span class="card-badge live">Jouable</span>
         <div class="dz-art">
           <svg viewBox="0 0 120 42" width="120" height="42" aria-hidden="true">
-            <circle cx="60" cy="21" r="17" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.5" stroke-dasharray="4 3"/>
-            <path d="M36 21h48M60 3v36" stroke="#FFFFFF" stroke-width="1.8"/>
-            <circle cx="60" cy="21" r="4" fill="#E3120B"/>
+            <circle cx="60" cy="21" r="18" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <path d="M40 21h40M60 4v34" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="60" cy="21" r="3" fill="#ef4444"/>
           </svg>
           <div class="dz-art-title">DROPZONE<span>: ZERO</span></div>
         </div>
@@ -81,17 +81,17 @@ function renderThumb(game) {
   }
   if (game.thumbType === 'capital') {
     return `
-      <div class="card-thumb" style="background:#101114;">
+      <div class="card-thumb" style="background: radial-gradient(circle at 22% 24%, rgba(245,158,11,0.36), transparent 52%), radial-gradient(circle at 80% 76%, rgba(56,189,248,0.28), transparent 55%), linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #064e3b 100%);">
         <span class="card-badge live">Jouable</span>
         <div class="dz-art">
           <svg viewBox="0 0 120 44" width="120" height="44" aria-hidden="true">
-            <rect x="26" y="14" width="22" height="22" rx="4" fill="#FFFFFF"/>
-            <circle cx="32" cy="20" r="2.2" fill="#0C0C0D"/>
-            <circle cx="42" cy="30" r="2.2" fill="#0C0C0D"/>
-            <circle cx="37" cy="25" r="2.2" fill="#E3120B"/>
-            <rect x="55" y="6" width="12" height="30" rx="1" fill="#E3120B"/>
-            <rect x="71" y="14" width="12" height="22" rx="1" fill="#DCE3E9"/>
-            <rect x="87" y="21" width="10" height="15" rx="1" fill="#FFFFFF"/>
+            <rect x="26" y="14" width="22" height="22" rx="5" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>
+            <circle cx="32" cy="20" r="2.2" fill="#0f172a"/>
+            <circle cx="42" cy="30" r="2.2" fill="#0f172a"/>
+            <circle cx="37" cy="25" r="2.2" fill="#0f172a"/>
+            <rect x="54" y="6" width="12" height="30" rx="2" fill="#fbbf24"/>
+            <rect x="70" y="14" width="12" height="22" rx="2" fill="#38bdf8"/>
+            <rect x="86" y="20" width="10" height="16" rx="2" fill="#4ade80"/>
           </svg>
           <div class="dz-art-title">MONO<span>POLIS</span></div>
         </div>
@@ -100,25 +100,25 @@ function renderThumb(game) {
   }
   if (game.thumbType === 'skyjo') {
     return `
-      <div class="card-thumb" style="background:#101114;">
+      <div class="card-thumb" style="background: radial-gradient(circle at 20% 22%, rgba(99,102,241,0.42), transparent 52%), radial-gradient(circle at 82% 76%, rgba(34,211,238,0.34), transparent 54%), linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #0c4a6e 100%);">
         <span class="card-badge live">Jouable</span>
         <div class="dz-art">
           <svg viewBox="0 0 120 48" width="120" height="48" aria-hidden="true">
             <g transform="translate(30,26) rotate(-14)">
-              <rect x="-11" y="-16" width="22" height="32" rx="3" fill="#FFFFFF"/>
-              <text x="0" y="5" text-anchor="middle" fill="#0C0C0D" font-size="11" font-weight="800">-2</text>
+              <rect x="-11" y="-16" width="22" height="32" rx="4" fill="#4f46e5" stroke="#c7d2fe" stroke-width="1.5"/>
+              <text x="0" y="5" text-anchor="middle" fill="#fff" font-size="11" font-weight="900">-2</text>
             </g>
             <g transform="translate(50,23) rotate(-4)">
-              <rect x="-11" y="-16" width="22" height="32" rx="3" fill="#DCE3E9"/>
-              <text x="0" y="5" text-anchor="middle" fill="#0C0C0D" font-size="12" font-weight="800">0</text>
+              <rect x="-11" y="-16" width="22" height="32" rx="4" fill="#06b6d4" stroke="#cffafe" stroke-width="1.5"/>
+              <text x="0" y="5" text-anchor="middle" fill="#082f49" font-size="12" font-weight="900">0</text>
             </g>
             <g transform="translate(70,23) rotate(5)">
-              <rect x="-11" y="-16" width="22" height="32" rx="3" fill="#2A2E36" stroke="#FFFFFF" stroke-width="1"/>
-              <text x="0" y="5" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="800">4</text>
+              <rect x="-11" y="-16" width="22" height="32" rx="4" fill="#22c55e" stroke="#dcfce7" stroke-width="1.5"/>
+              <text x="0" y="5" text-anchor="middle" fill="#052e16" font-size="12" font-weight="900">4</text>
             </g>
             <g transform="translate(90,26) rotate(14)">
-              <rect x="-11" y="-16" width="22" height="32" rx="3" fill="#E3120B"/>
-              <text x="0" y="5" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="800">12</text>
+              <rect x="-11" y="-16" width="22" height="32" rx="4" fill="#ef4444" stroke="#fee2e2" stroke-width="1.5"/>
+              <text x="0" y="5" text-anchor="middle" fill="#fff" font-size="10.5" font-weight="900">12</text>
             </g>
           </svg>
           <div class="dz-art-title">SKY<span>JO</span></div>
