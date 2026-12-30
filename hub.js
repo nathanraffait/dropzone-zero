@@ -6,7 +6,7 @@
 const GAMES = [
   {
     id: 'dropzone-zero',
-    title: 'DROPZONE: ZERO',
+    title: 'DROPZONE',
     description:
       "Battle Royale 2D tactique : saut en avion & parachute, île multi-biomes, constructions bois/métal, buggys, colis stratégiques et tempête.",
     url: './games/dropzone-zero/',
@@ -17,7 +17,7 @@ const GAMES = [
   },
   {
     id: 'capital-empire',
-    title: 'Monopolis',
+    title: 'Mono-polis',
     description:
       "Capital Empire — Jeu de plateau stratégique : achète des villes du monde entier, bâtis des gratte-ciel, négocie tes échanges et mène tes adversaires à la faillite.",
     url: './games/capital-empire/index.html',
@@ -28,7 +28,7 @@ const GAMES = [
   },
   {
     id: 'skyjo',
-    title: 'Skyjo',
+    title: 'Sky-jo',
     description:
       "Jeu de cartes stratégique : minimise ton score sur ta grille de 12 cartes, élimine les colonnes identiques et surveille la limite des 100 points.",
     url: './games/skyjo/index.html',
@@ -63,20 +63,12 @@ let activeCategory = 'all';
 const playableGames = GAMES.filter((g) => g.status === 'live');
 liveCount.textContent = `${playableGames.length} jeu${playableGames.length > 1 ? 'x' : ''} dispo`;
 
-function getThumbTitleHtml(thumbType) {
-  if (thumbType === 'dropzone') return 'DROPZONE<span>: ZERO</span>';
-  if (thumbType === 'capital') return 'MONO<span>POLIS</span>';
-  if (thumbType === 'skyjo') return 'SKY<span>JO</span>';
-  return '';
-}
-
 function renderThumb(game) {
   if (game.thumbType === 'dropzone' || game.thumbType === 'capital' || game.thumbType === 'skyjo') {
     return `
       <div class="card-thumb">
         <canvas class="card-preview-canvas" data-preview="${game.thumbType}" aria-hidden="true"></canvas>
         <span class="card-badge live">Jouable</span>
-        <div class="card-thumb-title">${getThumbTitleHtml(game.thumbType)}</div>
       </div>
     `;
   }
