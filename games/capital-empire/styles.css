@@ -59,18 +59,25 @@ html, body {
   left: 12px;
   z-index: 40;
   text-decoration: none;
-  color: var(--text);
-  background: #13161C;
-  border: 1px solid #232833;
+  color: #F8FAFC;
+  background: #222736;
+  border: 2px solid #090A0D;
+  box-shadow: 3px 3px 0 #090A0D;
   padding: 8px 14px;
   border-radius: 12px;
   font-size: 12.5px;
-  font-weight: 700;
-  transition: border-color 0.24s cubic-bezier(0.16, 1, 0.3, 1), background 0.24s cubic-bezier(0.16, 1, 0.3, 1), transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  font-weight: 800;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease, color 0.14s ease;
 }
 .back-hub-btn:hover {
-  border-color: var(--accent);
-  background: #1B202A;
+  background: #FFD23F;
+  color: #090A0D;
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 #090A0D;
+}
+.back-hub-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #090A0D;
 }
 
 .overlay {
@@ -1651,118 +1658,180 @@ html, body {
   font-size: 13px;
 }
 
-/* ===== ÉCRAN DE LANCEMENT (ARRONDUS DOUX APPLE) ===== */
+/* ===== ÉCRAN DE LANCEMENT (CARTOON / BD ARCADE) ===== */
 #setupOverlay {
-  background: #0B0D10;
+  background-color: #161922;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1.5px, transparent 1.5px);
+  background-size: 18px 18px;
   backdrop-filter: none;
 }
 #setupOverlay .setup-card {
-  background: #13161C;
-  border: 1px solid #232833;
-  border-radius: 24px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: #222736;
+  border: 3px solid #090A0D;
+  border-radius: 20px;
+  box-shadow: 5px 5px 0 #090A0D;
+}
+#setupOverlay .game-title {
+  text-transform: uppercase;
+  font-weight: 900;
+  color: #FFFFFF;
+  -webkit-text-stroke: 1.5px #090A0D;
+  paint-order: stroke fill;
+  text-shadow: 3px 3px 0 #090A0D;
+}
+#setupOverlay .game-title .accent {
+  color: #FF8A00;
+}
+#setupOverlay .player-inputs,
+#setupOverlay .online-grid {
+  padding: 0 3px 3px 0;
 }
 #setupOverlay .segmented {
-  background: #0E1015;
-  border: 1px solid #232833;
+  background: #191D2A;
+  border: 2px solid #090A0D;
   border-radius: 999px;
   padding: 4px;
+  box-shadow: 3px 3px 0 #090A0D;
 }
 #setupOverlay .pi-row,
 #setupOverlay .online-name-input,
 #setupOverlay .join-code-input {
-  background: #0E1015;
-  border: 1px solid #232833;
+  background: #191D2A;
+  border: 2px solid #090A0D;
   border-radius: 12px;
+  box-shadow: 3px 3px 0 #090A0D;
 }
 #setupOverlay .segmented button {
+  border: 2px solid transparent;
   border-radius: 999px;
-  transition: background 0.22s cubic-bezier(0.16, 1, 0.3, 1), color 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  color: #B0B8C9;
+  font-weight: 800;
+  transition: background 0.14s ease, color 0.14s ease;
 }
 #setupOverlay .segmented button.active {
-  background: #F59E0B;
-  color: #0B0D10;
+  background: #FF8A00;
+  color: #090A0D;
+  border-color: #090A0D;
 }
 #setupOverlay .online-col {
-  background: #0E1015;
-  border: 1px solid #232833;
-  border-radius: 16px;
+  background: #191D2A;
+  border: 2px solid #090A0D;
+  border-radius: 14px;
+  box-shadow: 3px 3px 0 #090A0D;
+}
+#setupOverlay .online-col-head {
+  color: #FFD23F;
+}
+#setupOverlay .room-code-big {
+  color: #FFD23F;
+  text-shadow: 2px 2px 0 #090A0D;
 }
 #setupOverlay .online-player-row {
-  background: #13161C;
-  border: 1px solid #232833;
+  background: #222736;
+  border: 2px solid #090A0D;
   border-radius: 12px;
 }
 #setupOverlay .pi-tag,
 #setupOverlay .online-count-badge,
 #setupOverlay .online-player-row .op-role {
+  border: 2px solid #090A0D;
   border-radius: 999px;
 }
+#setupOverlay .online-count-badge {
+  background: #2EC4B6;
+  color: #090A0D;
+}
 #setupOverlay .mode-hint {
-  background: #0E1015;
-  border: 1px solid #232833;
-  border-left: 3px solid #F59E0B;
+  background: #191D2A;
+  border: 2px solid #090A0D;
+  border-left: 5px solid #FFD23F;
   border-radius: 12px;
-  color: #CBD5E1;
+  box-shadow: 3px 3px 0 #090A0D;
+  color: #F8FAFC;
+  font-weight: 700;
+}
+#setupOverlay .online-feedback {
+  background: #FF4D4D;
+  color: #090A0D;
+  border: 2px solid #090A0D;
+  border-radius: 10px;
+  box-shadow: 2px 2px 0 #090A0D;
+}
+#setupOverlay .online-feedback.ok {
+  background: #2EC4B6;
+  color: #090A0D;
 }
 #setupOverlay .btn-primary {
-  background: #F59E0B;
-  color: #0B0D10;
-  border-radius: 14px;
-  box-shadow: none;
-  font-weight: 800;
-  letter-spacing: 0.4px;
-  transition: background 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  background: #FF8A00;
+  color: #090A0D;
+  border: 3px solid #090A0D;
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 #090A0D;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
 }
 #setupOverlay .btn-primary:hover:not(:disabled) {
-  background: #D97706;
-  transform: translateY(-1px);
+  background: #FFA02E;
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 #090A0D;
   filter: none;
 }
 #setupOverlay .btn-primary:active:not(:disabled) {
-  transform: scale(0.985);
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 #090A0D;
 }
 #setupOverlay .btn-secondary,
 #setupOverlay .btn-ghost-sm {
-  background: #1B202A;
-  border: 1px solid #232833;
+  background: #2B3144;
+  border: 2px solid #090A0D;
   border-radius: 12px;
-  color: #CBD5E1;
-  transition: background 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1), color 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  color: #F8FAFC;
+  font-weight: 800;
+  box-shadow: 3px 3px 0 #090A0D;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease, color 0.14s ease;
 }
 #setupOverlay .btn-secondary:hover:not(:disabled),
 #setupOverlay .btn-ghost-sm:hover {
-  background: #242B38;
-  border-color: #3A4252;
-  color: #F1F5F9;
+  background: #FFD23F;
+  color: #090A0D;
+  border-color: #090A0D;
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 #090A0D;
+}
+#setupOverlay .btn-secondary:active:not(:disabled),
+#setupOverlay .btn-ghost-sm:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #090A0D;
 }
 #setupOverlay .join-code-input:focus,
 #setupOverlay .online-name-input:focus {
-  border-color: #F59E0B;
+  border-color: #FFD23F;
 }
 
-/* ===== POPOVER FLOTTANT FICHE DE CASE (STYLE APPLE) ===== */
+/* ===== POPOVER FLOTTANT FICHE DE CASE (CARTOON ARCADE) ===== */
 .tile-popover {
   position: fixed;
   z-index: 45;
   width: min(296px, calc(100vw - 24px));
   max-height: calc(100vh - 24px);
   padding: 12px;
-  border-radius: 16px;
-  background: rgba(19, 23, 32, 0.84);
-  backdrop-filter: blur(16px) saturate(165%);
-  -webkit-backdrop-filter: blur(16px) saturate(165%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  background: #222736;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 3px solid #090A0D;
+  box-shadow: 5px 5px 0 #090A0D;
   transform-origin: var(--pop-origin, center bottom);
 }
 .tile-popover.pop-open {
-  animation: applePopoverIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: applePopoverIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 @keyframes applePopoverIn {
   from {
     opacity: 0;
-    transform: scale(0.95) translateY(5px);
+    transform: scale(0.94) translateY(5px);
   }
   to {
     opacity: 1;
@@ -1778,65 +1847,89 @@ html, body {
   top: 18px;
   right: 18px;
   z-index: 3;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(0, 0, 0, 0.44);
-  color: #f8fafc;
-  font-size: 11px;
-  font-weight: 800;
+  border: 2px solid #090A0D;
+  background: #FF4D4D;
+  color: #090A0D;
+  font-size: 12px;
+  font-weight: 900;
+  box-shadow: 2px 2px 0 #090A0D;
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: background 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
 }
 .popover-close-btn:hover {
-  background: rgba(0, 0, 0, 0.68);
-  transform: scale(1.06);
+  background: #FF6B6B;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #090A0D;
+}
+.popover-close-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 #090A0D;
 }
 .tile-popover .deed-head {
-  border-radius: 11px;
-  padding: 10px 36px 10px 12px;
+  border-radius: 12px;
+  padding: 10px 38px 10px 12px;
+  border: 2px solid #090A0D;
+  box-shadow: 3px 3px 0 #090A0D;
 }
 .tile-popover .deed-row {
-  border-radius: 7px;
+  border-radius: 8px;
   padding: 4px 8px;
+  background: #191D2A;
+  border: 1.5px solid #090A0D;
 }
 .tile-popover .deed-actions button {
-  border-radius: 10px;
+  background: #FFD23F;
+  color: #090A0D;
+  border: 2px solid #090A0D;
+  border-radius: 12px;
+  box-shadow: 3px 3px 0 #090A0D;
+  font-weight: 800;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.tile-popover .deed-actions button:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 #090A0D;
+}
+.tile-popover .deed-actions button:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #090A0D;
 }
 .tile-popover-arrow {
   position: absolute;
-  width: 12px;
-  height: 12px;
-  background: rgba(19, 23, 32, 0.92);
+  width: 14px;
+  height: 14px;
+  background: #222736;
   transform: rotate(45deg);
   pointer-events: none;
 }
 .tile-popover.place-top .tile-popover-arrow {
-  bottom: -7px;
-  left: calc(var(--arrow-pos, 50%) - 6px);
-  border-right: 1px solid rgba(255, 255, 255, 0.16);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  bottom: -8px;
+  left: calc(var(--arrow-pos, 50%) - 7px);
+  border-right: 3px solid #090A0D;
+  border-bottom: 3px solid #090A0D;
 }
 .tile-popover.place-bottom .tile-popover-arrow {
-  top: -7px;
-  left: calc(var(--arrow-pos, 50%) - 6px);
-  border-left: 1px solid rgba(255, 255, 255, 0.16);
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  top: -8px;
+  left: calc(var(--arrow-pos, 50%) - 7px);
+  border-left: 3px solid #090A0D;
+  border-top: 3px solid #090A0D;
 }
 .tile-popover.place-left .tile-popover-arrow {
-  right: -7px;
-  top: calc(var(--arrow-pos, 50%) - 6px);
-  border-right: 1px solid rgba(255, 255, 255, 0.16);
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  right: -8px;
+  top: calc(var(--arrow-pos, 50%) - 7px);
+  border-right: 3px solid #090A0D;
+  border-top: 3px solid #090A0D;
 }
 .tile-popover.place-right .tile-popover-arrow {
-  left: -7px;
-  top: calc(var(--arrow-pos, 50%) - 6px);
-  border-left: 1px solid rgba(255, 255, 255, 0.16);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  left: -8px;
+  top: calc(var(--arrow-pos, 50%) - 7px);
+  border-left: 3px solid #090A0D;
+  border-bottom: 3px solid #090A0D;
 }
 .tile-popover.place-center .tile-popover-arrow {
   display: none;

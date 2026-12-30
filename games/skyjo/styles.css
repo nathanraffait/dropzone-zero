@@ -57,18 +57,25 @@ html, body {
   left: 12px;
   z-index: 40;
   text-decoration: none;
-  color: var(--text);
-  background: #13161C;
-  border: 1px solid #232833;
+  color: #F8FAFC;
+  background: #222736;
+  border: 2px solid #090A0D;
+  box-shadow: 3px 3px 0 #090A0D;
   padding: 8px 14px;
   border-radius: 12px;
   font-size: 12.5px;
-  font-weight: 700;
-  transition: border-color 0.24s cubic-bezier(0.16, 1, 0.3, 1), background 0.24s cubic-bezier(0.16, 1, 0.3, 1), transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  font-weight: 800;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease, color 0.14s ease;
 }
 .back-hub-btn:hover {
-  border-color: var(--accent);
-  background: #1B202A;
+  background: #FFD23F;
+  color: #090A0D;
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 #090A0D;
+}
+.back-hub-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #090A0D;
 }
 
 /* ===== OVERLAYS & SETUP ===== */
@@ -1003,97 +1010,161 @@ html, body {
   gap: 4px;
 }
 
-/* ===== ÉCRAN DE LANCEMENT (ARRONDUS DOUX APPLE) ===== */
+/* ===== ÉCRAN DE LANCEMENT (CARTOON / BD ARCADE) ===== */
 #setupOverlay {
-  background: #0B0D10;
+  background-color: #161922;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1.5px, transparent 1.5px);
+  background-size: 18px 18px;
   backdrop-filter: none;
 }
 #setupOverlay .setup-card {
-  background: #13161C;
-  border: 1px solid #232833;
-  border-radius: 24px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: #222736;
+  border: 3px solid #090A0D;
+  border-radius: 20px;
+  box-shadow: 5px 5px 0 #090A0D;
+}
+#setupOverlay .game-title {
+  text-transform: uppercase;
+  font-weight: 900;
+  color: #FFFFFF;
+  -webkit-text-stroke: 1.5px #090A0D;
+  paint-order: stroke fill;
+  text-shadow: 3px 3px 0 #090A0D;
+}
+#setupOverlay .game-title .accent {
+  color: #FF8A00;
 }
 #setupOverlay .leg {
   border-radius: 999px;
+  border: 2px solid #090A0D;
+  box-shadow: 2px 2px 0 #090A0D;
+}
+#setupOverlay .player-inputs,
+#setupOverlay .online-grid {
+  padding: 0 3px 3px 0;
 }
 #setupOverlay .segmented {
-  background: #0E1015;
-  border: 1px solid #232833;
+  background: #191D2A;
+  border: 2px solid #090A0D;
   border-radius: 999px;
   padding: 4px;
+  box-shadow: 3px 3px 0 #090A0D;
 }
 #setupOverlay .pi-row,
 #setupOverlay .online-name-input,
 #setupOverlay .join-code-input {
-  background: #0E1015;
-  border: 1px solid #232833;
+  background: #191D2A;
+  border: 2px solid #090A0D;
   border-radius: 12px;
+  box-shadow: 3px 3px 0 #090A0D;
 }
 #setupOverlay .segmented button {
+  border: 2px solid transparent;
   border-radius: 999px;
-  transition: background 0.22s cubic-bezier(0.16, 1, 0.3, 1), color 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  color: #B0B8C9;
+  font-weight: 800;
+  transition: background 0.14s ease, color 0.14s ease;
 }
 #setupOverlay .segmented button.active {
-  background: #F59E0B;
-  color: #0B0D10;
+  background: #FF8A00;
+  color: #090A0D;
+  border-color: #090A0D;
 }
 #setupOverlay .online-col {
-  background: #0E1015;
-  border: 1px solid #232833;
-  border-radius: 16px;
+  background: #191D2A;
+  border: 2px solid #090A0D;
+  border-radius: 14px;
+  box-shadow: 3px 3px 0 #090A0D;
+}
+#setupOverlay .online-col-head {
+  color: #FFD23F;
+}
+#setupOverlay .room-code-big {
+  color: #FFD23F;
+  text-shadow: 2px 2px 0 #090A0D;
 }
 #setupOverlay .online-player-row {
-  background: #13161C;
-  border: 1px solid #232833;
+  background: #222736;
+  border: 2px solid #090A0D;
   border-radius: 12px;
 }
 #setupOverlay .pi-tag,
 #setupOverlay .online-count-badge,
 #setupOverlay .online-player-row .op-role {
+  border: 2px solid #090A0D;
   border-radius: 999px;
 }
+#setupOverlay .online-count-badge {
+  background: #2EC4B6;
+  color: #090A0D;
+}
 #setupOverlay .mode-hint {
-  background: #0E1015;
-  border: 1px solid #232833;
-  border-left: 3px solid #F59E0B;
+  background: #191D2A;
+  border: 2px solid #090A0D;
+  border-left: 5px solid #FFD23F;
   border-radius: 12px;
-  color: #CBD5E1;
+  box-shadow: 3px 3px 0 #090A0D;
+  color: #F8FAFC;
+  font-weight: 700;
+}
+#setupOverlay .online-feedback {
+  background: #FF4D4D;
+  color: #090A0D;
+  border: 2px solid #090A0D;
+  border-radius: 10px;
+  box-shadow: 2px 2px 0 #090A0D;
+}
+#setupOverlay .online-feedback.ok {
+  background: #2EC4B6;
+  color: #090A0D;
 }
 #setupOverlay .btn-primary {
-  background: #F59E0B;
-  color: #0B0D10;
-  border-radius: 14px;
-  box-shadow: none;
-  font-weight: 800;
-  letter-spacing: 0.4px;
-  transition: background 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  background: #FF8A00;
+  color: #090A0D;
+  border: 3px solid #090A0D;
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 #090A0D;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
 }
 #setupOverlay .btn-primary:hover:not(:disabled) {
-  background: #D97706;
-  transform: translateY(-1px);
+  background: #FFA02E;
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 #090A0D;
   filter: none;
 }
 #setupOverlay .btn-primary:active:not(:disabled) {
-  transform: scale(0.985);
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 #090A0D;
 }
 #setupOverlay .btn-secondary,
 #setupOverlay .btn-ghost-sm {
-  background: #1B202A;
-  border: 1px solid #232833;
+  background: #2B3144;
+  border: 2px solid #090A0D;
   border-radius: 12px;
-  color: #CBD5E1;
-  transition: background 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1), color 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  color: #F8FAFC;
+  font-weight: 800;
+  box-shadow: 3px 3px 0 #090A0D;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease, color 0.14s ease;
 }
 #setupOverlay .btn-secondary:hover:not(:disabled),
 #setupOverlay .btn-ghost-sm:hover {
-  background: #242B38;
-  border-color: #3A4252;
-  color: #F1F5F9;
+  background: #FFD23F;
+  color: #090A0D;
+  border-color: #090A0D;
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 #090A0D;
+}
+#setupOverlay .btn-secondary:active:not(:disabled),
+#setupOverlay .btn-ghost-sm:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #090A0D;
 }
 #setupOverlay .join-code-input:focus,
 #setupOverlay .online-name-input:focus {
-  border-color: #F59E0B;
+  border-color: #FFD23F;
 }
 
 /* ===== INTERACTIVE TUTORIAL SPOTLIGHT ===== */

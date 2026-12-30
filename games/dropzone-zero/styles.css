@@ -53,7 +53,9 @@ html, body {
 }
 
 #menuOverlay.overlay {
-  background: rgba(11, 13, 16, 0.86);
+  background-color: rgba(22, 25, 34, 0.88);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1.5px, transparent 1.5px);
+  background-size: 18px 18px;
   backdrop-filter: blur(2px);
 }
 
@@ -61,12 +63,11 @@ html, body {
 .menu-card {
   width: min(560px, 92vw);
   padding: 30px 30px;
-  border-radius: 24px;
-  background: #13161C;
-  border: 1px solid #232833;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border-radius: 20px;
+  background: #222736;
+  border: 3px solid #090A0D;
+  box-shadow: 5px 5px 0 #090A0D;
   text-align: center;
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .brand-badge {
@@ -85,12 +86,17 @@ html, body {
 .game-title {
   font-size: clamp(32px, 6vw, 48px);
   font-weight: 900;
+  text-transform: uppercase;
   letter-spacing: 1px;
   line-height: 1;
+  color: #FFFFFF;
+  -webkit-text-stroke: 1.5px #090A0D;
+  paint-order: stroke fill;
+  text-shadow: 3px 3px 0 #090A0D;
 }
 
 .game-title .accent {
-  color: var(--accent);
+  color: #FF8A00;
 }
 
 .subtitle {
@@ -122,47 +128,50 @@ html, body {
 }
 
 .field input {
-  background: #0E1015;
-  border: 1px solid #232833;
+  background: #191D2A;
+  border: 2px solid #090A0D;
   border-radius: 12px;
   padding: 10px 14px;
   color: var(--text);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   outline: none;
-  transition: border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 3px 3px 0 #090A0D;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .field input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16);
+  border-color: #FFD23F;
+  box-shadow: 4px 4px 0 #090A0D;
 }
 
 .segmented {
   display: flex;
-  background: #0E1015;
-  border: 1px solid #232833;
+  background: #191D2A;
+  border: 2px solid #090A0D;
   border-radius: 999px;
   padding: 4px;
   gap: 3px;
+  box-shadow: 3px 3px 0 #090A0D;
 }
 
 .segmented button {
   flex: 1;
-  border: none;
+  border: 2px solid transparent;
   border-radius: 999px;
   padding: 7px 10px;
   background: transparent;
-  color: var(--muted);
-  font-weight: 700;
+  color: #B0B8C9;
+  font-weight: 800;
   font-size: 12.5px;
   cursor: pointer;
-  transition: background 0.22s cubic-bezier(0.16, 1, 0.3, 1), color 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
 .segmented button.active {
-  background: var(--accent);
-  color: #0B0D10;
+  background: #FF8A00;
+  color: #090A0D;
+  border-color: #090A0D;
 }
 
 .skin-picker {
@@ -196,45 +205,54 @@ html, body {
 .btn-primary {
   width: 100%;
   padding: 13px 20px;
-  border: none;
-  border-radius: 14px;
-  background: #F59E0B;
-  color: #0B0D10;
-  font-weight: 800;
-  font-size: 15px;
-  letter-spacing: 0.5px;
+  border: 3px solid #090A0D;
+  border-radius: 12px;
+  background: #FF8A00;
+  color: #090A0D;
+  font-weight: 900;
+  font-size: 15.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  box-shadow: none;
-  transition: background 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 4px 4px 0 #090A0D;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
 }
 
 .btn-primary:hover {
-  background: #D97706;
-  transform: translateY(-1px);
+  background: #FFA02E;
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 #090A0D;
 }
 .btn-primary:active {
-  transform: scale(0.985);
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 #090A0D;
 }
 
 .btn-secondary {
-  padding: 12px 20px;
+  padding: 11px 18px;
   border-radius: 12px;
-  border: 1px solid #232833;
-  background: #1B202A;
-  color: var(--text);
-  font-weight: 700;
-  font-size: 13.5px;
+  border: 2px solid #090A0D;
+  background: #2B3144;
+  color: #F8FAFC;
+  font-weight: 800;
+  font-size: 13px;
+  box-shadow: 3px 3px 0 #090A0D;
   cursor: pointer;
-  transition: background 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
 }
 
 .btn-secondary:hover {
-  background: #242B38;
-  border-color: #363D4D;
+  background: #353C54;
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 #090A0D;
+}
+.btn-secondary:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #090A0D;
 }
 
 .back-hub-btn {
@@ -243,19 +261,26 @@ html, body {
   left: 16px;
   z-index: 40;
   text-decoration: none;
-  color: var(--text);
-  background: #13161C;
-  border: 1px solid #232833;
+  color: #F8FAFC;
+  background: #222736;
+  border: 2px solid #090A0D;
+  box-shadow: 3px 3px 0 #090A0D;
   padding: 8px 14px;
   border-radius: 12px;
   font-size: 12.5px;
-  font-weight: 700;
-  transition: border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1), background 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  font-weight: 800;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
 }
 
 .back-hub-btn:hover {
-  border-color: var(--accent);
-  background: #1B202A;
+  background: #FFD23F;
+  color: #090A0D;
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 #090A0D;
+}
+.back-hub-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #090A0D;
 }
 
 .hub-link-btn {
@@ -269,23 +294,24 @@ html, body {
 .duo-panel {
   margin-bottom: 14px;
   padding: 14px 16px;
-  border-radius: 16px;
-  background: #0E1015;
-  border: 1px solid #232833;
+  border-radius: 14px;
+  background: #191D2A;
+  border: 2px solid #090A0D;
+  box-shadow: 3px 3px 0 #090A0D;
 }
 
 .duo-cols {
   display: grid;
-  grid-template-columns: 1fr 1px 1fr;
+  grid-template-columns: 1fr 2px 1fr;
   gap: 14px;
   align-items: center;
 }
 
 .duo-divider {
-  width: 1px;
+  width: 2px;
   height: 100%;
   min-height: 76px;
-  background: var(--border);
+  background: #090A0D;
 }
 
 .duo-col {
@@ -297,9 +323,9 @@ html, body {
 
 .duo-col-label {
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 900;
   letter-spacing: 1.2px;
-  color: var(--accent-2);
+  color: #FFD23F;
 }
 
 .duo-code-row,
@@ -313,66 +339,69 @@ html, body {
   font-size: 24px;
   font-weight: 900;
   letter-spacing: 3px;
-  color: #fff;
+  color: #FFD23F;
+  text-shadow: 2px 2px 0 #090A0D;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   line-height: 1;
 }
 
 .duo-status {
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--muted);
 }
 
 .duo-status.connected {
-  color: #4ade80;
+  color: #2EC4B6;
 }
 
 .code-input {
   flex: 1;
   min-width: 72px;
   max-width: 110px;
-  background: #13161C;
-  border: 1px solid #232833;
+  background: #222736;
+  border: 2px solid #090A0D;
   border-radius: 12px;
   padding: 7px 10px;
   color: var(--text);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 900;
   text-transform: uppercase;
   text-align: center;
   letter-spacing: 2px;
   outline: none;
+  box-shadow: 2px 2px 0 #090A0D;
 }
 
 .code-input:focus {
-  border-color: var(--accent);
+  border-color: #FFD23F;
 }
 
 .duo-team-toggle {
   display: inline-flex;
   align-self: flex-start;
-  background: #13161C;
-  border: 1px solid #232833;
+  background: #222736;
+  border: 2px solid #090A0D;
   border-radius: 999px;
   padding: 3px;
   gap: 2px;
 }
 
 .duo-team-toggle button {
-  border: none;
+  border: 1.5px solid transparent;
   background: transparent;
-  color: var(--muted);
+  color: #B0B8C9;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   padding: 4px 11px;
   border-radius: 999px;
   cursor: pointer;
 }
 
 .duo-team-toggle button.active {
-  background: var(--accent);
-  color: #0B0D10;
+  background: #FF8A00;
+  color: #090A0D;
+  border-color: #090A0D;
 }
 
 .btn-secondary.small {
@@ -387,11 +416,11 @@ html, body {
   padding: 8px 13px;
   border-radius: 12px;
   font-size: 12px;
-  font-weight: 700;
-  color: #FDE68A;
-  background: #0E1015;
-  border: 1px solid #232833;
-  border-left: 3px solid #F59E0B;
+  font-weight: 800;
+  color: #090A0D;
+  background: #FFD23F;
+  border: 2px solid #090A0D;
+  box-shadow: 3px 3px 0 #090A0D;
 }
 
 .match-bar {
@@ -400,16 +429,24 @@ html, body {
   pointer-events: auto;
   margin-top: 10px;
   padding: 12px 14px;
-  border-radius: 16px;
-  background: #0E1015;
-  border: 1px solid #232833;
-  border-left: 3px solid #F59E0B;
+  border-radius: 14px;
+  background: #191D2A;
+  border: 2px solid #090A0D;
+  box-shadow: 3px 3px 0 #090A0D;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
   text-align: left;
+}
+
+#cancelMatchBtn {
+  background: #FF4D4D;
+  color: #090A0D;
+}
+#cancelMatchBtn:hover {
+  background: #FF6B6B;
 }
 
 .match-bar button {
