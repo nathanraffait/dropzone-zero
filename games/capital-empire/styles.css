@@ -1,13 +1,13 @@
 :root {
-  --bg: #0E0F12;
-  --surface: #16181D;
-  --surface-2: #1D2028;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(0, 120, 242, 0.5);
-  --text: #F5F7FA;
-  --muted: #9AA0AE;
-  --accent: #0078F2;
-  --accent-2: #1A88FF;
+  --bg: #080c12;
+  --surface: rgba(15, 23, 36, 0.9);
+  --surface-2: rgba(23, 33, 50, 0.92);
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(245, 158, 11, 0.55);
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --accent: #f59e0b;
+  --accent-2: #fbbf24;
   --green: #22c55e;
   --red: #ef4444;
   --sky: #38bdf8;
@@ -59,19 +59,20 @@ html, body {
   left: 12px;
   z-index: 40;
   text-decoration: none;
-  color: var(--muted);
-  background: var(--surface);
+  color: var(--text);
+  background: rgba(14, 22, 29, 0.88);
   border: 1px solid var(--border);
   padding: 8px 13px;
-  border-radius: 8px;
+  border-radius: 10px;
   font-size: 12.5px;
-  font-weight: 600;
-  transition: border-color 0.14s, color 0.14s, background 0.14s;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
 }
 .back-hub-btn:hover {
-  border-color: rgba(255, 255, 255, 0.2);
-  background: var(--surface-2);
-  color: var(--text);
+  border-color: var(--accent);
+  background: rgba(245, 158, 11, 0.18);
+  transform: translateY(-1px);
 }
 
 .overlay {
@@ -82,7 +83,7 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(14, 15, 18, 0.8);
+  background: radial-gradient(circle at center, rgba(10, 16, 26, 0.6), rgba(5, 8, 13, 0.88));
   backdrop-filter: blur(8px);
 }
 
@@ -90,9 +91,9 @@ html, body {
   width: min(560px, 95vw);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 20px;
   padding: 28px;
-  text-align: left;
+  text-align: center;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
 }
 
@@ -113,13 +114,13 @@ html, body {
 .brand-badge {
   display: inline-block;
   font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  color: var(--muted);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border);
-  padding: 4px 10px;
-  border-radius: 6px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+  color: var(--accent-2);
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  padding: 4px 12px;
+  border-radius: 999px;
   margin-bottom: 10px;
 }
 
@@ -180,7 +181,7 @@ html, body {
 }
 .segmented button.active {
   background: var(--accent);
-  color: #FFFFFF;
+  color: #111;
 }
 
 .player-inputs {
@@ -229,20 +230,21 @@ html, body {
   width: 100%;
   padding: 13px 20px;
   border: none;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #FFFFFF;
-  font-weight: 700;
-  font-size: 14px;
-  letter-spacing: 0.4px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #111;
+  font-weight: 900;
+  font-size: 15px;
+  letter-spacing: 0.8px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: background 0.14s, transform 0.12s;
+  box-shadow: 0 10px 26px rgba(245, 158, 11, 0.3);
+  transition: transform 0.12s, filter 0.12s;
 }
-.btn-primary:hover:not(:disabled) { transform: translateY(-1px); background: var(--accent-2); }
+.btn-primary:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); }
 .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .btn-secondary {
@@ -1169,8 +1171,8 @@ html, body {
 .tut-highlight {
   position: fixed;
   border-radius: 10px;
-  border: 2px solid #0078F2;
-  box-shadow: 0 0 0 9999px rgba(8, 9, 12, 0.76), 0 0 22px rgba(0, 120, 242, 0.5);
+  border: 2px solid #f59e0b;
+  box-shadow: 0 0 0 9999px rgba(5, 8, 13, 0.78), 0 0 22px rgba(245, 158, 11, 0.45);
   pointer-events: none;
   transition: top 0.22s ease, left 0.22s ease, width 0.22s ease, height 0.22s ease;
 }
@@ -1178,9 +1180,9 @@ html, body {
   position: fixed;
   width: min(320px, 90vw);
   padding: 16px;
-  border-radius: 12px;
-  background: #16181D;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background: rgba(15, 23, 36, 0.96);
+  border: 1px solid rgba(245, 158, 11, 0.45);
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
   display: flex;
   flex-direction: column;

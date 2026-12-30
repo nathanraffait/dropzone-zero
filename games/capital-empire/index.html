@@ -4,24 +4,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Monopolis — Capital Empire</title>
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
-  <a href="../../" class="back-hub-btn">← Retour au Launcher</a>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <a href="../../" class="back-hub-btn">← Hub jmefaischier</a>
 
   <!-- ===== ÉCRAN DE CONFIGURATION ===== -->
   <div id="setupOverlay" class="overlay">
     <div class="setup-card">
-      <div class="setup-top-row">
-        <h1 class="game-title">Monopolis</h1>
-        <div class="header-util-btns">
-          <button type="button" id="setupRulesBtn" class="btn-ghost-sm">Règles</button>
-          <button type="button" id="setupTutBtn" class="btn-ghost-sm">Tutoriel</button>
-        </div>
-      </div>
+      <div class="brand-badge">PLATEAU · STRATÉGIE · 2 À 4 JOUEURS</div>
+      <h1 class="game-title">MONO<span class="accent">POLIS</span></h1>
       <p class="subtitle">
-        Capital Empire — 8 pays, 40 cases, construction et négociation entre joueurs.
+        Capital Empire — Achète des villes à travers 8 pays, bâtis tes résidences et gratte-ciel, négocie tes échanges et mène tes rivaux à la faillite.
       </p>
+      <div class="header-util-btns" style="justify-content:center; margin-bottom:14px;">
+        <button type="button" id="setupRulesBtn" class="btn-ghost-sm">Règles</button>
+        <button type="button" id="setupTutBtn" class="btn-ghost-sm">Tutoriel</button>
+      </div>
 
       <div class="setup-row">
         <div class="field">
@@ -275,6 +278,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=3"></script>
+  <script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>

@@ -1,12 +1,12 @@
 :root {
-  --bg: #0E0F12;
-  --panel: #16181D;
-  --panel-solid: #1D2028;
-  --border: rgba(255, 255, 255, 0.08);
-  --text: #F5F7FA;
-  --muted: #9AA0AE;
-  --accent: #0078F2;
-  --accent-2: #1A88FF;
+  --bg: #0b1116;
+  --panel: rgba(14, 22, 29, 0.84);
+  --panel-solid: #111b24;
+  --border: rgba(255, 255, 255, 0.14);
+  --text: #eef4f8;
+  --muted: #98aab8;
+  --accent: #f59e0b;
+  --accent-2: #fbbf24;
   --danger: #ef4444;
   --hp: #22c55e;
   --shield: #38bdf8;
@@ -26,9 +26,8 @@ html, body {
   height: 100%;
   overflow: hidden;
   background: var(--bg);
-  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
   color: var(--text);
-  -webkit-font-smoothing: antialiased;
 }
 
 #gameCanvas {
@@ -48,39 +47,48 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(14, 15, 18, 0.78);
-  backdrop-filter: blur(8px);
+  background: radial-gradient(circle at center, rgba(10, 18, 25, 0.35), rgba(6, 10, 14, 0.78));
+  backdrop-filter: blur(5px);
   z-index: 30;
 }
 
 /* ===== MENU ===== */
 .menu-card {
-  width: min(540px, 92vw);
+  width: min(560px, 92vw);
   padding: 28px 30px;
-  border-radius: 12px;
+  border-radius: 18px;
   background: var(--panel);
   border: 1px solid var(--border);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-  text-align: left;
+  text-align: center;
 }
 
 .brand-badge {
-  display: none;
+  display: inline-block;
+  font-size: 11px;
+  letter-spacing: 2px;
+  font-weight: 700;
+  color: var(--accent-2);
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  padding: 5px 12px;
+  border-radius: 999px;
+  margin-bottom: 10px;
 }
 
 .game-title {
-  font-size: clamp(28px, 4.5vw, 38px);
-  font-weight: 800;
-  letter-spacing: -0.4px;
-  line-height: 1.05;
+  font-size: clamp(32px, 6vw, 48px);
+  font-weight: 900;
+  letter-spacing: 1px;
+  line-height: 1;
 }
 
 .game-title .accent {
-  color: var(--text);
+  color: var(--accent);
 }
 
 .subtitle {
-  margin: 6px 0 20px;
+  margin: 10px 0 22px;
   color: var(--muted);
   font-size: 13.5px;
   line-height: 1.45;
@@ -108,15 +116,15 @@ html, body {
 }
 
 .field input {
-  background: var(--panel-solid);
+  background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 9px 12px;
+  border-radius: 10px;
+  padding: 10px 12px;
   color: var(--text);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   outline: none;
-  transition: border-color 0.14s;
+  transition: border-color 0.15s;
 }
 
 .field input:focus {
@@ -125,9 +133,9 @@ html, body {
 
 .segmented {
   display: flex;
-  background: var(--panel-solid);
+  background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 3px;
   gap: 3px;
 }
@@ -135,19 +143,19 @@ html, body {
 .segmented button {
   flex: 1;
   border: none;
-  border-radius: 6px;
+  border-radius: 7px;
   padding: 7px 6px;
   background: transparent;
   color: var(--muted);
-  font-weight: 600;
+  font-weight: 700;
   font-size: 12.5px;
   cursor: pointer;
-  transition: 0.14s;
+  transition: 0.15s;
 }
 
 .segmented button.active {
   background: var(--accent);
-  color: #FFFFFF;
+  color: #111;
 }
 
 .skin-picker {
@@ -175,74 +183,70 @@ html, body {
 .skin-dot.active {
   border-color: #fff;
   transform: scale(1.15);
-  box-shadow: 0 0 0 2px var(--accent);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.55);
 }
 
 .btn-primary {
   width: 100%;
-  padding: 13px 20px;
+  padding: 14px 20px;
   border: none;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #FFFFFF;
-  font-weight: 700;
-  font-size: 14px;
-  letter-spacing: 0.5px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #111;
+  font-weight: 900;
+  font-size: 16px;
+  letter-spacing: 1px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  transition: background 0.14s, transform 0.12s;
+  gap: 10px;
+  box-shadow: 0 10px 28px rgba(245, 158, 11, 0.35);
+  transition: transform 0.12s, filter 0.12s;
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: var(--accent-2);
+.btn-primary:hover {
   transform: translateY(-1px);
-}
-
-.btn-primary:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+  filter: brightness(1.08);
 }
 
 .btn-secondary {
-  padding: 11px 18px;
-  border-radius: 8px;
+  padding: 14px 22px;
+  border-radius: 12px;
   border: 1px solid var(--border);
-  background: var(--panel-solid);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--text);
-  font-weight: 600;
-  font-size: 13px;
+  font-weight: 800;
+  font-size: 14px;
   cursor: pointer;
-  transition: background 0.14s, border-color 0.14s;
+  transition: background 0.12s;
 }
 
 .btn-secondary:hover {
-  background: #252A34;
-  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .back-hub-btn {
   position: fixed;
-  top: 16px;
-  left: 16px;
+  top: 18px;
+  left: 18px;
   z-index: 40;
   text-decoration: none;
-  color: var(--muted);
-  background: var(--panel);
+  color: var(--text);
+  background: rgba(14, 22, 29, 0.84);
   border: 1px solid var(--border);
-  padding: 8px 13px;
-  border-radius: 8px;
-  font-size: 12.5px;
-  font-weight: 600;
-  transition: border-color 0.14s, color 0.14s, background 0.14s;
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
 }
 
 .back-hub-btn:hover {
-  border-color: rgba(255, 255, 255, 0.2);
-  background: var(--panel-solid);
-  color: var(--text);
+  border-color: var(--accent);
+  background: rgba(245, 158, 11, 0.18);
+  transform: translateY(-1px);
 }
 
 .hub-link-btn {
@@ -359,7 +363,7 @@ html, body {
 
 .duo-team-toggle button.active {
   background: var(--accent);
-  color: #FFFFFF;
+  color: #111;
 }
 
 .btn-secondary.small {
@@ -371,13 +375,13 @@ html, body {
 
 .net-status {
   margin-bottom: 10px;
-  padding: 8px 12px;
+  padding: 7px 12px;
   border-radius: 8px;
   font-size: 12px;
-  font-weight: 600;
-  color: #93C5FD;
-  background: rgba(0, 120, 242, 0.12);
-  border: 1px solid rgba(0, 120, 242, 0.3);
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
 }
 
 .match-bar {
@@ -386,9 +390,9 @@ html, body {
   pointer-events: auto;
   margin-top: 10px;
   padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--panel-solid);
-  border: 1px solid rgba(0, 120, 242, 0.38);
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.42);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -410,13 +414,13 @@ html, body {
 }
 
 .btn-secondary.accent-outline {
-  border-color: rgba(0, 120, 242, 0.55);
-  background: rgba(0, 120, 242, 0.14);
-  color: #93C5FD;
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
 }
 
 .btn-secondary.accent-outline:hover {
-  background: rgba(0, 120, 242, 0.24);
+  background: rgba(245, 158, 11, 0.28);
 }
 
 .match-bar-info {
@@ -432,7 +436,7 @@ html, body {
 
 .match-bar-info span {
   font-size: 11.5px;
-  color: var(--muted);
+  color: #fde68a;
   font-variant-numeric: tabular-nums;
 }
 
