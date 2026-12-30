@@ -60,11 +60,11 @@ html, body {
   color: var(--text);
   background: #13161C;
   border: 1px solid #232833;
-  padding: 7px 12px;
-  border-radius: 6px;
+  padding: 8px 14px;
+  border-radius: 12px;
   font-size: 12.5px;
   font-weight: 700;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.24s cubic-bezier(0.16, 1, 0.3, 1), background 0.24s cubic-bezier(0.16, 1, 0.3, 1), transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .back-hub-btn:hover {
   border-color: var(--accent);
@@ -1003,7 +1003,7 @@ html, body {
   gap: 4px;
 }
 
-/* ===== ÉCRAN DE LANCEMENT (FINITION ARTISANALE) ===== */
+/* ===== ÉCRAN DE LANCEMENT (ARRONDUS DOUX APPLE) ===== */
 #setupOverlay {
   background: #0B0D10;
   backdrop-filter: none;
@@ -1011,22 +1011,28 @@ html, body {
 #setupOverlay .setup-card {
   background: #13161C;
   border: 1px solid #232833;
-  border-radius: 10px;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  border-radius: 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 #setupOverlay .leg {
-  border-radius: 4px;
+  border-radius: 999px;
 }
-#setupOverlay .segmented,
+#setupOverlay .segmented {
+  background: #0E1015;
+  border: 1px solid #232833;
+  border-radius: 999px;
+  padding: 4px;
+}
 #setupOverlay .pi-row,
 #setupOverlay .online-name-input,
 #setupOverlay .join-code-input {
   background: #0E1015;
   border: 1px solid #232833;
-  border-radius: 6px;
+  border-radius: 12px;
 }
 #setupOverlay .segmented button {
-  border-radius: 4px;
+  border-radius: 999px;
+  transition: background 0.22s cubic-bezier(0.16, 1, 0.3, 1), color 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 #setupOverlay .segmented button.active {
   background: #F59E0B;
@@ -1035,44 +1041,49 @@ html, body {
 #setupOverlay .online-col {
   background: #0E1015;
   border: 1px solid #232833;
-  border-radius: 8px;
+  border-radius: 16px;
 }
 #setupOverlay .online-player-row {
   background: #13161C;
   border: 1px solid #232833;
-  border-radius: 6px;
+  border-radius: 12px;
 }
 #setupOverlay .pi-tag,
 #setupOverlay .online-count-badge,
 #setupOverlay .online-player-row .op-role {
-  border-radius: 4px;
+  border-radius: 999px;
 }
 #setupOverlay .mode-hint {
   background: #0E1015;
   border: 1px solid #232833;
   border-left: 3px solid #F59E0B;
-  border-radius: 6px;
+  border-radius: 12px;
   color: #CBD5E1;
 }
 #setupOverlay .btn-primary {
   background: #F59E0B;
   color: #0B0D10;
-  border-radius: 6px;
+  border-radius: 14px;
   box-shadow: none;
   font-weight: 800;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
+  transition: background 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 #setupOverlay .btn-primary:hover:not(:disabled) {
   background: #D97706;
-  transform: none;
+  transform: translateY(-1px);
   filter: none;
+}
+#setupOverlay .btn-primary:active:not(:disabled) {
+  transform: scale(0.985);
 }
 #setupOverlay .btn-secondary,
 #setupOverlay .btn-ghost-sm {
   background: #1B202A;
   border: 1px solid #232833;
-  border-radius: 6px;
+  border-radius: 12px;
   color: #CBD5E1;
+  transition: background 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1), color 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 #setupOverlay .btn-secondary:hover:not(:disabled),
 #setupOverlay .btn-ghost-sm:hover {

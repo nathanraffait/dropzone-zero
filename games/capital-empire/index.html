@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mono-polis — Capital Empire</title>
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
 <body>
   <a href="../../" class="back-hub-btn">← Hub jmefaischier</a>
@@ -139,16 +139,6 @@
 
       <div class="panel-card">
         <div class="panel-head">
-          <h2>Fiche de propriété</h2>
-          <span class="muted-xs">Clique une case</span>
-        </div>
-        <div id="tileInspector" class="tile-inspector">
-          <p class="muted-text">Clique sur n’importe quelle ville, aéroport ou réseau du plateau pour voir ses loyers et gérer tes constructions.</p>
-        </div>
-      </div>
-
-      <div class="panel-card">
-        <div class="panel-head">
           <h2>Mes biens</h2>
           <span id="ownedCount" class="muted-xs">0</span>
         </div>
@@ -159,6 +149,13 @@
       </div>
     </aside>
   </main>
+
+  <!-- ===== POPOVER FLOTTANT FICHE DE CASE (STYLE APPLE) ===== -->
+  <div id="tilePopover" class="tile-popover hidden" role="dialog" aria-label="Fiche de propriété">
+    <div id="tilePopoverArrow" class="tile-popover-arrow" aria-hidden="true"></div>
+    <button type="button" id="closePopoverBtn" class="popover-close-btn" aria-label="Fermer">✕</button>
+    <div id="tileInspector" class="tile-popover-body"></div>
+  </div>
 
   <!-- ===== MODALE NÉGOCIATION / ÉCHANGE ===== -->
   <div id="tradeModal" class="overlay hidden">
@@ -313,6 +310,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=7"></script>
+  <script type="module" src="js/main.js?v=8"></script>
 </body>
 </html>

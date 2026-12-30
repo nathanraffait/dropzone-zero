@@ -9,6 +9,7 @@ const game = new CapitalEmpireGame();
 let setupMode = 'solo';
 let setupCount = 4;
 let selectedTileIdx = 1;
+let popoverTileIdx = null;
 let landedTileIdx = null;
 let isAnimating = false;
 let matchGen = 0;
@@ -567,6 +568,9 @@ function startNewMatch() {
   $('endOverlay').classList.add('hidden');
   $('tradeModal').classList.add('hidden');
   $('tradeConfirmModal').classList.add('hidden');
+  popoverTileIdx = null;
+  $('tilePopover').classList.add('hidden');
+  $('tilePopover').classList.remove('pop-open');
 
   if (setupMode === 'online' || isOnlineGame) {
     if (mp.role !== 'host' || mp.lobbyPlayers.length < 2) return;
@@ -652,8 +656,14 @@ function returnToSetup() {
   $('endOverlay').classList.add('hidden');
   $('tradeModal').classList.add('hidden');
   $('tradeConfirmModal').classList.add('hidden');
+  popoverTileIdx = null;
+  $('tilePopover').classList.add('hidden');
+  $('tilePopover').classList.remove('pop-open');
   $('gameLayout').classList.add('hidden');
   $('setupOverlay').classList.remove('hidden');
+  popoverTileIdx = null;
+  $('tilePopover').classList.add('hidden');
+  $('tilePopover').classList.remove('pop-open');
 
   if (isOnlineGame) {
     isOnlineGame = false;
@@ -729,10 +739,9 @@ function buildBoardDOM() {
       `;
     }
 
-    el.addEventListener('click', () => {
-      selectedTileIdx = tile.index;
-      renderBoardState();
-      renderInspector();
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openTilePopover(tile.index, el);
     });
     boardEl.appendChild(el);
   }
@@ -742,7 +751,7 @@ function renderBoardState() {
   for (const tile of TILES) {
     const el = boardEl.querySelector(`.tile[data-index="${tile.index}"]`);
     if (!el) continue;
-    el.classList.toggle('selected', tile.index === selectedTileIdx);
+    el.classList.toggle('selected', tile.index === popoverTileIdx);
     el.classList.toggle('tile-landed', tile.index === landedTileIdx);
 
     const prop = game.getProperty(tile.index);
@@ -962,10 +971,9 @@ function renderSidePanel() {
       chip.style.borderLeftColor = t.country ? COUNTRIES[t.country].color : '#94a3b8';
       const b = prop.level === 5 ? ' 🏙' : prop.level > 0 ? ` 🏠${prop.level}` : '';
       chip.textContent = `${t.shortName || t.name}${b}`;
-      chip.addEventListener('click', () => {
-        selectedTileIdx = t.index;
-        renderBoardState();
-        renderInspector();
+      chip.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openTilePopover(t.index);
       });
       ownedWrap.appendChild(chip);
     }
@@ -981,10 +989,107 @@ function renderSidePanel() {
   renderInspector();
 }
 
+function closeTilePopover() {
+  popoverTileIdx = null;
+  const pop = $('tilePopover');
+  if (pop) {
+    pop.classList.add('hidden');
+    pop.classList.remove('pop-open');
+  }
+  renderBoardState();
+}
+
+function positionTilePopover(tileIndex, explicitAnchor = null) {
+  const pop = $('tilePopover');
+  const anchor = explicitAnchor || boardEl.querySelector(`.tile[data-index="${tileIndex}"]`);
+  if (!pop || !anchor || pop.classList.contains('hidden')) return;
+
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const M = 12;
+  const G = 12;
+  const tr = anchor.getBoundingClientRect();
+  const pr = pop.getBoundingClientRect();
+  const pw = pr.width || 296;
+  const ph = pr.height || 260;
+
+  const tcx = tr.left + tr.width / 2;
+  const tcy = tr.top + tr.height / 2;
+
+  const fits = {
+    top: tr.top - G - ph >= M,
+    bottom: tr.bottom + G + ph <= vh - M,
+    right: tr.right + G + pw <= vw - M,
+    left: tr.left - G - pw >= M,
+  };
+
+  const order = tr.top < vh * 0.35 ? ['bottom', 'right', 'left', 'top'] : ['top', 'bottom', 'right', 'left'];
+  const placement = order.find((p) => fits[p]) || 'center';
+
+  let left = 0;
+  let top = 0;
+  let arrowPos = '50%';
+  let origin = 'center center';
+
+  if (placement === 'top') {
+    left = Math.max(M, Math.min(vw - pw - M, tcx - pw / 2));
+    top = tr.top - G - ph;
+    const ax = Math.max(22, Math.min(pw - 22, tcx - left));
+    arrowPos = `${ax}px`;
+    origin = `${ax}px bottom`;
+  } else if (placement === 'bottom') {
+    left = Math.max(M, Math.min(vw - pw - M, tcx - pw / 2));
+    top = tr.bottom + G;
+    const ax = Math.max(22, Math.min(pw - 22, tcx - left));
+    arrowPos = `${ax}px`;
+    origin = `${ax}px top`;
+  } else if (placement === 'right') {
+    left = tr.right + G;
+    top = Math.max(M, Math.min(vh - ph - M, tcy - ph / 2));
+    const ay = Math.max(22, Math.min(ph - 22, tcy - top));
+    arrowPos = `${ay}px`;
+    origin = `left ${ay}px`;
+  } else if (placement === 'left') {
+    left = tr.left - G - pw;
+    top = Math.max(M, Math.min(vh - ph - M, tcy - ph / 2));
+    const ay = Math.max(22, Math.min(ph - 22, tcy - top));
+    arrowPos = `${ay}px`;
+    origin = `right ${ay}px`;
+  } else {
+    left = Math.max(M, (vw - pw) / 2);
+    top = Math.max(M, (vh - ph) / 2);
+  }
+
+  pop.classList.remove('place-top', 'place-bottom', 'place-left', 'place-right', 'place-center');
+  pop.classList.add(`place-${placement}`);
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+  pop.style.setProperty('--arrow-pos', arrowPos);
+  pop.style.setProperty('--pop-origin', origin);
+}
+
+function openTilePopover(tileIndex, anchorEl = null) {
+  if (popoverTileIdx === tileIndex) {
+    closeTilePopover();
+    return;
+  }
+  selectedTileIdx = tileIndex;
+  popoverTileIdx = tileIndex;
+  renderBoardState();
+  renderInspector();
+
+  const pop = $('tilePopover');
+  pop.classList.remove('hidden', 'pop-open');
+  positionTilePopover(tileIndex, anchorEl);
+  void pop.offsetWidth;
+  pop.classList.add('pop-open');
+}
+
 function renderInspector() {
+  if (popoverTileIdx === null) return;
   const wrap = $('tileInspector');
-  const tile = TILES[selectedTileIdx];
-  if (!tile) return;
+  const tile = TILES[popoverTileIdx];
+  if (!tile || !wrap) return;
 
   if (!isOwnableTile(tile)) {
     wrap.innerHTML = `
@@ -1004,12 +1109,14 @@ function renderInspector() {
 
   let tableHTML = '';
   if (tile.type === 'city') {
-    const labels = ['Loyer de base', '1 résidence 🏠', '2 résidences', '3 résidences', '4 résidences', 'Gratte-ciel 🏙'];
-    tableHTML = tile.rents
-      .map((r, lvl) => `<div class="deed-row ${prop.ownerId !== null && prop.level === lvl ? 'current' : ''}"><span>${labels[lvl]}</span><b>${r} M</b></div>`)
+    const labels = ['Terrain nu', '1 résidence 🏠', '2 résidences', '3 résidences', '4 résidences', 'Gratte-ciel 🏙'];
+    tableHTML = `<div class="deed-row ${prop.ownerId !== null && prop.level === 0 ? 'current' : ''}"><span>${labels[0]}</span><b>${tile.rents[0]} M</b></div>`;
+    tableHTML += `<div class="deed-row"><span>Monopole complet (×2)</span><b>${tile.rents[0] * 2} M</b></div>`;
+    tableHTML += tile.rents
+      .slice(1)
+      .map((r, i) => `<div class="deed-row ${prop.ownerId !== null && prop.level === i + 1 ? 'current' : ''}"><span>${labels[i + 1]}</span><b>${r} M</b></div>`)
       .join('');
     tableHTML += `<div class="deed-row"><span>Coût construction</span><b>${tile.buildCost} M</b></div>`;
-    tableHTML += `<div class="deed-row"><span>Monopole pays (nu)</span><b>×2 (${tile.rents[0] * 2} M)</b></div>`;
   } else if (tile.type === 'airport') {
     tableHTML = [1, 2, 3, 4]
       .map((n) => `<div class="deed-row"><span>Avec ${n} aéroport${n > 1 ? 's' : ''}</span><b>${25 * Math.pow(2, n - 1)} M</b></div>`)
@@ -1034,25 +1141,26 @@ function renderInspector() {
     <div class="deed-actions" id="deedActions"></div>
   `;
 
-  // Actions pour le joueur courant humain propriétaire
+  // Actions contextuelles pour le joueur courant humain propriétaire
   const cur = game.currentPlayer;
   const deedActions = $('deedActions');
   if (canControlPlayer(cur) && prop.ownerId === cur.id && game.phase !== 'game_over') {
     if (tile.type === 'city') {
-      const bBtn = makeBtn(`+ Bâtir (${tile.buildCost} M)`, 'btn-secondary', () => {
+      const bBtn = makeBtn(`Construire (${tile.buildCost} M)`, 'btn-secondary', () => {
         if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'build', tileIndex: tile.index }); return; }
         if (game.buildOnTile(cur.id, tile.index)) {
           popTileBuilding(tile.index);
           broadcastGameState({ bldgPops: [tile.index] });
           renderAll();
+          positionTilePopover(tile.index);
         }
       });
       bBtn.disabled = !game.canBuild(cur.id, tile.index);
       deedActions.appendChild(bBtn);
 
-      const sBtn = makeBtn(`− Vendre (+${Math.floor(tile.buildCost * 0.5)} M)`, 'btn-secondary', () => {
+      const sBtn = makeBtn(`Vendre (+${Math.floor(tile.buildCost * 0.5)} M)`, 'btn-secondary', () => {
         if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'sell_bldg', tileIndex: tile.index }); return; }
-        if (game.sellBuilding(cur.id, tile.index)) { broadcastGameState(); renderAll(); }
+        if (game.sellBuilding(cur.id, tile.index)) { broadcastGameState(); renderAll(); positionTilePopover(tile.index); }
       });
       sBtn.disabled = !game.canSellBuilding(cur.id, tile.index);
       deedActions.appendChild(sBtn);
@@ -1063,7 +1171,7 @@ function renderInspector() {
       : `Hypothéquer (+${Math.floor(tile.price * 0.5)} M)`;
     const mBtn = makeBtn(mLabel, 'btn-secondary', () => {
       if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'mortgage', tileIndex: tile.index }); return; }
-      if (game.toggleMortgage(cur.id, tile.index)) { broadcastGameState(); renderAll(); }
+      if (game.toggleMortgage(cur.id, tile.index)) { broadcastGameState(); renderAll(); positionTilePopover(tile.index); }
     });
     mBtn.disabled = prop.mortgaged ? !game.canUnmortgage(cur.id, tile.index) : !game.canMortgage(cur.id, tile.index);
     deedActions.appendChild(mBtn);
@@ -1446,6 +1554,7 @@ function openTradeModal() {
   if (!cur || cur.isBot || game.phase === 'game_over') return;
   const others = game.getActivePlayers().filter((p) => p.id !== cur.id);
   if (others.length === 0) return;
+  closeTilePopover();
 
   tradeState = {
     fromId: cur.id,
@@ -1774,6 +1883,9 @@ function startTutorialDemoMatch() {
   $('endOverlay').classList.add('hidden');
   $('tradeModal').classList.add('hidden');
   $('tradeConfirmModal').classList.add('hidden');
+  popoverTileIdx = null;
+  $('tilePopover').classList.add('hidden');
+  $('tilePopover').classList.remove('pop-open');
 
   const configs = PLAYER_PRESETS.slice(0, 4).map((preset, i) => ({
     name: i === 0 ? preset.defaultName : preset.botName,
@@ -1855,11 +1967,27 @@ $('tutNextBtn').addEventListener('click', () => {
     positionTutorialStep();
   }
 });
-window.addEventListener('resize', () => { if (tutIdx >= 0) positionTutorialStep(); });
-window.addEventListener('scroll', () => { if (tutIdx >= 0) positionTutorialStep(); }, { passive: true });
+$('closePopoverBtn').addEventListener('click', closeTilePopover);
+document.addEventListener('click', (e) => {
+  if (popoverTileIdx === null) return;
+  const pop = $('tilePopover');
+  if (pop && pop.contains(e.target)) return;
+  if (e.target.closest('.tile') || e.target.closest('.owned-chip')) return;
+  closeTilePopover();
+});
+
+window.addEventListener('resize', () => {
+  if (tutIdx >= 0) positionTutorialStep();
+  if (popoverTileIdx !== null) positionTilePopover(popoverTileIdx);
+});
+window.addEventListener('scroll', () => {
+  if (tutIdx >= 0) positionTutorialStep();
+  if (popoverTileIdx !== null) positionTilePopover(popoverTileIdx);
+}, { passive: true });
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (tutIdx >= 0) closeTutorial();
+    if (popoverTileIdx !== null) closeTilePopover();
+    else if (tutIdx >= 0) closeTutorial();
     else closeRules();
   }
 });

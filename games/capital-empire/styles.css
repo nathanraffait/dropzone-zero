@@ -62,11 +62,11 @@ html, body {
   color: var(--text);
   background: #13161C;
   border: 1px solid #232833;
-  padding: 7px 12px;
-  border-radius: 6px;
+  padding: 8px 14px;
+  border-radius: 12px;
   font-size: 12.5px;
   font-weight: 700;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.24s cubic-bezier(0.16, 1, 0.3, 1), background 0.24s cubic-bezier(0.16, 1, 0.3, 1), transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .back-hub-btn:hover {
   border-color: var(--accent);
@@ -1651,7 +1651,7 @@ html, body {
   font-size: 13px;
 }
 
-/* ===== ÉCRAN DE LANCEMENT (FINITION ARTISANALE) ===== */
+/* ===== ÉCRAN DE LANCEMENT (ARRONDUS DOUX APPLE) ===== */
 #setupOverlay {
   background: #0B0D10;
   backdrop-filter: none;
@@ -1659,19 +1659,25 @@ html, body {
 #setupOverlay .setup-card {
   background: #13161C;
   border: 1px solid #232833;
-  border-radius: 10px;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  border-radius: 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
-#setupOverlay .segmented,
+#setupOverlay .segmented {
+  background: #0E1015;
+  border: 1px solid #232833;
+  border-radius: 999px;
+  padding: 4px;
+}
 #setupOverlay .pi-row,
 #setupOverlay .online-name-input,
 #setupOverlay .join-code-input {
   background: #0E1015;
   border: 1px solid #232833;
-  border-radius: 6px;
+  border-radius: 12px;
 }
 #setupOverlay .segmented button {
-  border-radius: 4px;
+  border-radius: 999px;
+  transition: background 0.22s cubic-bezier(0.16, 1, 0.3, 1), color 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 #setupOverlay .segmented button.active {
   background: #F59E0B;
@@ -1680,44 +1686,49 @@ html, body {
 #setupOverlay .online-col {
   background: #0E1015;
   border: 1px solid #232833;
-  border-radius: 8px;
+  border-radius: 16px;
 }
 #setupOverlay .online-player-row {
   background: #13161C;
   border: 1px solid #232833;
-  border-radius: 6px;
+  border-radius: 12px;
 }
 #setupOverlay .pi-tag,
 #setupOverlay .online-count-badge,
 #setupOverlay .online-player-row .op-role {
-  border-radius: 4px;
+  border-radius: 999px;
 }
 #setupOverlay .mode-hint {
   background: #0E1015;
   border: 1px solid #232833;
   border-left: 3px solid #F59E0B;
-  border-radius: 6px;
+  border-radius: 12px;
   color: #CBD5E1;
 }
 #setupOverlay .btn-primary {
   background: #F59E0B;
   color: #0B0D10;
-  border-radius: 6px;
+  border-radius: 14px;
   box-shadow: none;
   font-weight: 800;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
+  transition: background 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 #setupOverlay .btn-primary:hover:not(:disabled) {
   background: #D97706;
-  transform: none;
+  transform: translateY(-1px);
   filter: none;
+}
+#setupOverlay .btn-primary:active:not(:disabled) {
+  transform: scale(0.985);
 }
 #setupOverlay .btn-secondary,
 #setupOverlay .btn-ghost-sm {
   background: #1B202A;
   border: 1px solid #232833;
-  border-radius: 6px;
+  border-radius: 12px;
   color: #CBD5E1;
+  transition: background 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1), color 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 #setupOverlay .btn-secondary:hover:not(:disabled),
 #setupOverlay .btn-ghost-sm:hover {
@@ -1728,4 +1739,105 @@ html, body {
 #setupOverlay .join-code-input:focus,
 #setupOverlay .online-name-input:focus {
   border-color: #F59E0B;
+}
+
+/* ===== POPOVER FLOTTANT FICHE DE CASE (STYLE APPLE) ===== */
+.tile-popover {
+  position: fixed;
+  z-index: 45;
+  width: min(296px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(19, 23, 32, 0.84);
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transform-origin: var(--pop-origin, center bottom);
+}
+.tile-popover.pop-open {
+  animation: applePopoverIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes applePopoverIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+.tile-popover-body {
+  max-height: calc(100vh - 52px);
+  overflow-y: auto;
+}
+.popover-close-btn {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 3;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.44);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.popover-close-btn:hover {
+  background: rgba(0, 0, 0, 0.68);
+  transform: scale(1.06);
+}
+.tile-popover .deed-head {
+  border-radius: 11px;
+  padding: 10px 36px 10px 12px;
+}
+.tile-popover .deed-row {
+  border-radius: 7px;
+  padding: 4px 8px;
+}
+.tile-popover .deed-actions button {
+  border-radius: 10px;
+}
+.tile-popover-arrow {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: rgba(19, 23, 32, 0.92);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.tile-popover.place-top .tile-popover-arrow {
+  bottom: -7px;
+  left: calc(var(--arrow-pos, 50%) - 6px);
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+}
+.tile-popover.place-bottom .tile-popover-arrow {
+  top: -7px;
+  left: calc(var(--arrow-pos, 50%) - 6px);
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+.tile-popover.place-left .tile-popover-arrow {
+  right: -7px;
+  top: calc(var(--arrow-pos, 50%) - 6px);
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+.tile-popover.place-right .tile-popover-arrow {
+  left: -7px;
+  top: calc(var(--arrow-pos, 50%) - 6px);
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+}
+.tile-popover.place-center .tile-popover-arrow {
+  display: none;
 }
