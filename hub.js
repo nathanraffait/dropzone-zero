@@ -950,14 +950,55 @@ function renderGames() {
   PreviewManager.mount(gamesGrid);
 }
 
+function attachSlidingIndicator(container, itemSelector = 'button') {
+  if (!container) return { refresh() {} };
+  let pill = container.querySelector(':scope > .seg-indicator');
+  if (!pill) {
+    pill = document.createElement('span');
+    pill.className = 'seg-indicator';
+    pill.setAttribute('aria-hidden', 'true');
+    container.prepend(pill);
+  }
+  container.classList.add('has-slider');
+  const update = (animate = true) => {
+    const active = container.querySelector(`${itemSelector}.active`);
+    if (!active || active.offsetWidth === 0) return;
+    if (!animate) container.classList.add('no-anim');
+    pill.style.width = `${active.offsetWidth}px`;
+    pill.style.height = `${active.offsetHeight}px`;
+    pill.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
+    if (!animate) {
+      void pill.offsetWidth;
+      container.classList.remove('no-anim');
+    }
+  };
+  update(false);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => update(false));
+  }
+  window.addEventListener('resize', () => update(false));
+  return { refresh: update };
+}
+
+function animatePanelEnter(el) {
+  if (!el) return;
+  el.classList.remove('panel-enter');
+  void el.offsetWidth;
+  el.classList.add('panel-enter');
+}
+
+const filterSlider = attachSlidingIndicator(filterBar, '.filter-chip');
+
 searchInput.addEventListener('input', renderGames);
 
 filterBar.querySelectorAll('.filter-chip').forEach((chip) => {
   chip.addEventListener('click', () => {
     filterBar.querySelectorAll('.filter-chip').forEach((c) => c.classList.remove('active'));
     chip.classList.add('active');
+    filterSlider.refresh(true);
     activeCategory = chip.dataset.cat;
     renderGames();
+    animatePanelEnter(gamesGrid);
   });
 });
 
@@ -968,3 +1009,4 @@ randomBtn.addEventListener('click', () => {
 });
 
 renderGames();
+filterSlider.refresh(false);

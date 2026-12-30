@@ -1,7 +1,7 @@
 import {
   WORLD_SIZE, TOTAL_PLAYERS, WEAPONS, RARITIES, BUILD_COSTS,
-  STORM_PHASES, SKINS, BOT_NAMES,
-} from './config.js';
+  STORM_PHASES, SKINS, BOT_NAMES, loadKeybinds,
+} from './config.js?v=2';
 import { audio } from './audio.js';
 import {
   uid, randRange, dist, clamp, pickRarity, createWeaponInstance,
@@ -30,6 +30,7 @@ export class Game {
 
     this.cam = { x: WORLD_SIZE / 2, y: WORLD_SIZE / 2, zoom: 0.92 };
     this.keys = {};
+    this.keybinds = loadKeybinds();
     this.mouse = { x: 0, y: 0, worldX: 0, worldY: 0, down: false, rightDown: false };
     this.touch = { moveX: 0, moveY: 0, aimActive: false, aimAngle: 0, firing: false };
     this.showBigMap = false;
@@ -388,6 +389,21 @@ export class Game {
     }
   }
 
+  // ===== KEYBIND HELPERS =====
+  setKeybinds(binds) {
+    this.keybinds = binds || loadKeybinds();
+  }
+
+  _isActionCode(actionId, code) {
+    const b = this.keybinds?.[actionId];
+    return !!(b && b.code === code);
+  }
+
+  _isActionHeld(actionId) {
+    const b = this.keybinds?.[actionId];
+    return !!(b && this.keys[b.code]);
+  }
+
   // ===== INPUT HANDLERS =====
   onKeyDown(code, key) {
     this.keys[code] = true;
@@ -395,7 +411,7 @@ export class Game {
 
     if (this.phase !== 'playing' || !this.me || !this.me.alive) return;
 
-    if (code === 'Space') {
+    if (this._isActionCode('jump', code)) {
       if (this.netRole === 'client') {
         this.pendingActions.push(this.me.state === 'plane' ? { t: 'eject' } : { t: 'dash' });
         return;
@@ -409,53 +425,58 @@ export class Game {
           this.tryDash(this.me);
         }
       }
+      return;
     }
 
-    if (lower === 'm' || code === 'Tab') {
+    if (this._isActionCode('map', code) || code === 'Tab') {
       this.showBigMap = !this.showBigMap;
+      return;
     }
 
     if (this.me.state !== 'ground') return;
 
-    if (this.netRole === 'client') {
-      if (lower === 'r') this.pendingActions.push({ t: 'reload' });
-      if (lower === 'f' || lower === 'e') this.pendingActions.push({ t: 'interact' });
-      if (lower === 'b') this.toggleBuildMode();
-      if (lower === 'g') this.pendingActions.push({ t: 'grenade', kind: 'frag', x: this.mouse.worldX, y: this.mouse.worldY });
-      if (lower === 'c') this.pendingActions.push({ t: 'grenade', kind: 'smoke', x: this.mouse.worldX, y: this.mouse.worldY });
-      if (lower === 'h') this.pendingActions.push({ t: 'heal', v: 'bandage' });
-      if (lower === 'x') this.pendingActions.push({ t: 'heal', v: 'medkit' });
-      if (lower === 'j') this.pendingActions.push({ t: 'heal', v: 'potion' });
-      if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(code)) {
-        const idx = Number(code.slice(5)) - 1;
-        if (this.me.buildMode) {
-          if (idx === 0) this.me.buildMaterial = 'wood';
-          if (idx === 1) this.me.buildMaterial = 'metal';
+    // Touches d'armes 1 à 4 : quittent automatiquement le mode construction et équipent l'arme
+    for (let i = 0; i < 4; i++) {
+      if (this._isActionCode(`slot${i + 1}`, code)) {
+        this.me.buildMode = false;
+        if (this.netRole === 'client') {
+          this.me.activeSlot = i;
+          this.pendingActions.push({ t: 'slot', v: i });
         } else {
-          this.pendingActions.push({ t: 'slot', v: idx });
+          this.switchSlot(this.me, i);
         }
+        return;
       }
+    }
+
+    if (this._isActionCode('build', code)) {
+      this.toggleBuildMode();
       return;
     }
 
-    if (lower === 'r') this.startReload(this.me);
-    if (lower === 'f' || lower === 'e') this.interact(this.me);
-    if (lower === 'b') this.toggleBuildMode();
-    if (lower === 'g') this.throwGrenade(this.me, 'frag', this.mouse.worldX, this.mouse.worldY);
-    if (lower === 'c') this.throwGrenade(this.me, 'smoke', this.mouse.worldX, this.mouse.worldY);
-    if (lower === 'h') this.startHeal(this.me, 'bandage');
-    if (lower === 'x') this.startHeal(this.me, 'medkit');
-    if (lower === 'j') this.startHeal(this.me, 'potion');
-
-    if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(code)) {
-      const idx = Number(code.slice(5)) - 1;
-      if (this.me.buildMode) {
-        if (idx === 0) this.me.buildMaterial = 'wood';
-        if (idx === 1) this.me.buildMaterial = 'metal';
-      } else {
-        this.switchSlot(this.me, idx);
-      }
+    if (this.me.buildMode && this._isActionCode('cycleMat', code)) {
+      this.cycleBuildMaterial();
+      return;
     }
+
+    if (this.netRole === 'client') {
+      if (this._isActionCode('reload', code)) this.pendingActions.push({ t: 'reload' });
+      if (this._isActionCode('interact', code) || lower === 'e') this.pendingActions.push({ t: 'interact' });
+      if (this._isActionCode('grenade', code)) this.pendingActions.push({ t: 'grenade', kind: 'frag', x: this.mouse.worldX, y: this.mouse.worldY });
+      if (lower === 'c') this.pendingActions.push({ t: 'grenade', kind: 'smoke', x: this.mouse.worldX, y: this.mouse.worldY });
+      if (this._isActionCode('heal', code)) this.pendingActions.push({ t: 'heal', v: 'bandage' });
+      if (lower === 'x') this.pendingActions.push({ t: 'heal', v: 'medkit' });
+      if (this._isActionCode('shield', code)) this.pendingActions.push({ t: 'heal', v: 'potion' });
+      return;
+    }
+
+    if (this._isActionCode('reload', code)) this.startReload(this.me);
+    if (this._isActionCode('interact', code) || lower === 'e') this.interact(this.me);
+    if (this._isActionCode('grenade', code)) this.throwGrenade(this.me, 'frag', this.mouse.worldX, this.mouse.worldY);
+    if (lower === 'c') this.throwGrenade(this.me, 'smoke', this.mouse.worldX, this.mouse.worldY);
+    if (this._isActionCode('heal', code)) this.startHeal(this.me, 'bandage');
+    if (lower === 'x') this.startHeal(this.me, 'medkit');
+    if (this._isActionCode('shield', code)) this.startHeal(this.me, 'potion');
   }
 
   onKeyUp(code) {
@@ -471,8 +492,11 @@ export class Game {
         if (this.me.state === 'plane') this.pendingActions.push({ t: 'eject' });
         else if (this.me.buildMode) this.pendingActions.push({ t: 'build', ang: this.me.angle + this.me.buildAngleOffset, mat: this.me.buildMaterial });
       } else if (btn === 2) {
-        this.mouse.rightDown = true;
-        if (this.me.buildMode) this.me.buildAngleOffset += Math.PI / 2;
+        if (this.me.buildMode) {
+          if (this._isActionCode('cycleMat', 'MouseRight')) this.cycleBuildMaterial();
+        } else {
+          this.mouse.rightDown = true;
+        }
       }
       return;
     }
@@ -486,9 +510,10 @@ export class Game {
         this.tryFireWeapon(this.me);
       }
     } else if (btn === 2) {
-      this.mouse.rightDown = true;
       if (this.me.buildMode) {
-        this.me.buildAngleOffset += Math.PI / 2;
+        if (this._isActionCode('cycleMat', 'MouseRight')) this.cycleBuildMaterial();
+      } else {
+        this.mouse.rightDown = true;
       }
     }
   }
@@ -499,30 +524,49 @@ export class Game {
   }
 
   onWheel(deltaY) {
-    if (!this.me || this.me.buildMode || this.phase !== 'playing') return;
+    if (!this.me || this.phase !== 'playing') return;
+    const wasBuilding = this.me.buildMode;
+    if (wasBuilding) {
+      this.me.buildMode = false;
+    }
     const dir = deltaY > 0 ? 1 : -1;
     let next = (this.me.activeSlot + dir + 4) % 4;
     for (let i = 0; i < 4; i++) {
       if (this.me.weapons[next]) break;
       next = (next + dir + 4) % 4;
     }
-    this.switchSlot(this.me, next);
+    if (this.netRole === 'client') {
+      this.me.activeSlot = next;
+      this.pendingActions.push({ t: 'slot', v: next });
+    } else {
+      this.switchSlot(this.me, next);
+    }
+  }
+
+  cycleBuildMaterial() {
+    if (!this.me || !this.me.buildMode) return;
+    this.me.buildMaterial = this.me.buildMaterial === 'wood' ? 'metal' : 'wood';
+    audio.playReload();
+    const label = this.me.buildMaterial === 'wood' ? '🪵 BOIS' : '🔩 MÉTAL';
+    const col = this.me.buildMaterial === 'wood' ? '#fbbf24' : '#38bdf8';
+    this._spawnFloat(this.me.x, this.me.y - 28, label, col);
   }
 
   toggleBuildMode() {
     if (!this.me || this.me.state !== 'ground' || this.me.vehicleId) return;
     this.me.buildMode = !this.me.buildMode;
+    if (this.me.buildMode) this.mouse.rightDown = false;
     audio.playReload();
   }
 
   switchSlot(p, idx) {
     if (idx < 0 || idx > 3) return;
+    p.buildMode = false;
     if (!p.weapons[idx] && idx !== 3) return;
     if (p.activeSlot === idx) return;
     p.activeSlot = idx;
     p.reloadTimer = 0;
     p.healTimer = 0;
-    p.buildMode = false;
   }
 
   // ===== ACTIONS =====
@@ -1069,15 +1113,16 @@ export class Game {
       if (this.inputTimer <= 0) {
         this.inputTimer = 0.05;
         let ix = this.touch.moveX, iy = this.touch.moveY;
-        if (this.keys.KeyW || this.keys.KeyZ || this.keys.ArrowUp) iy -= 1;
-        if (this.keys.KeyS || this.keys.KeyDown) iy += 1;
-        if (this.keys.KeyA || this.keys.KeyQ || this.keys.ArrowLeft) ix -= 1;
-        if (this.keys.KeyD || this.keys.ArrowRight) ix += 1;
+        if (this._isActionHeld('up') || this.keys.ArrowUp) iy -= 1;
+        if (this._isActionHeld('down') || this.keys.ArrowDown) iy += 1;
+        if (this._isActionHeld('left') || this.keys.ArrowLeft) ix -= 1;
+        if (this._isActionHeld('right') || this.keys.ArrowRight) ix += 1;
         this.mp?.sendInput({
           ix, iy, ang: this.me.angle, fire: (this.mouse.down || this.touch.firing) && !this.me.buildMode,
           actions: this.pendingActions.splice(0),
         });
       }
+      this._updateBuildingRoofs(dt);
       this._updateCamera(dt, canvasW, canvasH);
       this.hudTimer -= dt;
       if (this.hudTimer <= 0) {
@@ -1158,12 +1203,8 @@ export class Game {
       if (s.life <= 0) this.map.smokeClouds.splice(i, 1);
     }
 
-    // Update building roof fade when human is inside
-    for (const b of this.map.buildings) {
-      const inside = this.me && this.me.alive && this.me.state === 'ground' && pointInRect(this.me.x, this.me.y, b);
-      const targetA = inside ? 0.06 : 1.0;
-      b.roofAlpha += (targetA - b.roofAlpha) * Math.min(1, dt * 10);
-    }
+    // Update building roof fade when human is inside or approaching outer walls/doors (85px)
+    this._updateBuildingRoofs(dt);
 
     // Decay hit flashes
     for (const o of this.map.obstacles) if (o.hitFlash > 0) o.hitFlash -= dt;
@@ -1204,6 +1245,31 @@ export class Game {
         this.snapTimer = 0.06;
         this.mp.broadcastSnapshot(this.getSnapshot());
       }
+    }
+  }
+
+  _updateBuildingRoofs(dt) {
+    const p = this.me;
+    const active = p && p.alive && p.state === 'ground';
+    for (const b of this.map.buildings) {
+      let targetA = 1.0;
+      if (active) {
+        const nx = clamp(p.x, b.x, b.x + b.w);
+        const ny = clamp(p.y, b.y, b.y + b.h);
+        const d = Math.hypot(p.x - nx, p.y - ny);
+        if (d === 0) {
+          targetA = 0.08;
+        } else if (d <= 85) {
+          targetA = 0.15;
+        } else if (d <= 125) {
+          const toCenterX = b.x + b.w / 2 - p.x;
+          const toCenterY = b.y + b.h / 2 - p.y;
+          const len = Math.hypot(toCenterX, toCenterY) || 1;
+          const dot = (toCenterX / len) * Math.cos(p.angle) + (toCenterY / len) * Math.sin(p.angle);
+          if (dot > 0.65) targetA = 0.15;
+        }
+      }
+      b.roofAlpha += (targetA - b.roofAlpha) * Math.min(1, dt * 8.5);
     }
   }
 
@@ -1289,12 +1355,12 @@ export class Game {
 
     if (p.state === 'plane') return;
 
-    // Movement supporting ZQSD (AZERTY), WASD (QWERTY), Arrows, and Mobile Joystick
+    // Movement supporting custom keybinds, Arrows, and Mobile Joystick
     let ix = this.touch.moveX, iy = this.touch.moveY;
-    if (this.keys.KeyW || this.keys.KeyZ || this.keys.ArrowUp) iy -= 1;
-    if (this.keys.KeyS || this.keys.KeyDown) iy += 1;
-    if (this.keys.KeyA || this.keys.KeyQ || this.keys.ArrowLeft) ix -= 1;
-    if (this.keys.KeyD || this.keys.ArrowRight) ix += 1;
+    if (this._isActionHeld('up') || this.keys.ArrowUp) iy -= 1;
+    if (this._isActionHeld('down') || this.keys.ArrowDown) iy += 1;
+    if (this._isActionHeld('left') || this.keys.ArrowLeft) ix -= 1;
+    if (this._isActionHeld('right') || this.keys.ArrowRight) ix += 1;
 
     if (p.vehicleId) {
       const v = this.map.vehicles.find(vv => vv.id === p.vehicleId);

@@ -111,3 +111,79 @@ export const BOT_NAMES = [
   'Jager', 'Atlas', 'Mantis', 'Echo', 'Nova', 'Ghost', 'Drift', 'Lynx',
   'Strider', 'Raven', 'Banshee', 'Frost', 'Blaze', 'Rook', 'Zero', 'Wraith',
 ];
+
+// ===== CONFIGURATION DES TOUCHES (AZERTY / QWERTY) =====
+export const KEYBINDS_STORAGE_KEY = 'dz_keybinds_v1';
+
+export const KEYBIND_ACTIONS = [
+  { id: 'up',       label: 'Haut',                  defaultCode: 'KeyW',       defaultLabel: 'Z' },
+  { id: 'down',     label: 'Bas',                   defaultCode: 'KeyS',       defaultLabel: 'S' },
+  { id: 'left',     label: 'Gauche',                defaultCode: 'KeyA',       defaultLabel: 'Q' },
+  { id: 'right',    label: 'Droite',                defaultCode: 'KeyD',       defaultLabel: 'D' },
+  { id: 'jump',     label: 'Sauter / Roulade',      defaultCode: 'Space',      defaultLabel: 'Espace' },
+  { id: 'interact', label: 'Interagir / Véhicule',  defaultCode: 'KeyF',       defaultLabel: 'F' },
+  { id: 'reload',   label: 'Recharger',             defaultCode: 'KeyR',       defaultLabel: 'R' },
+  { id: 'build',    label: 'Mode Construction',     defaultCode: 'KeyB',       defaultLabel: 'B' },
+  { id: 'cycleMat', label: 'Changer matériau',      defaultCode: 'MouseRight', defaultLabel: 'Clic droit' },
+  { id: 'slot1',    label: 'Arme 1',                defaultCode: 'Digit1',     defaultLabel: '1' },
+  { id: 'slot2',    label: 'Arme 2',                defaultCode: 'Digit2',     defaultLabel: '2' },
+  { id: 'slot3',    label: 'Arme 3',                defaultCode: 'Digit3',     defaultLabel: '3' },
+  { id: 'slot4',    label: 'Arme 4',                defaultCode: 'Digit4',     defaultLabel: '4' },
+  { id: 'grenade',  label: 'Grenade',               defaultCode: 'KeyG',       defaultLabel: 'G' },
+  { id: 'heal',     label: 'Soin',                  defaultCode: 'KeyH',       defaultLabel: 'H' },
+  { id: 'shield',   label: 'Bouclier',              defaultCode: 'KeyJ',       defaultLabel: 'J' },
+  { id: 'map',      label: 'Grande carte',          defaultCode: 'KeyM',       defaultLabel: 'M' },
+];
+
+export function formatKeyLabel(code, key = '') {
+  if (code === 'MouseRight') return 'Clic droit';
+  if (code === 'Space') return 'Espace';
+  if (code === 'Tab') return 'Tab';
+  if (code === 'ShiftLeft' || code === 'ShiftRight') return 'Shift';
+  if (code === 'ControlLeft' || code === 'ControlRight') return 'Ctrl';
+  if (code === 'AltLeft' || code === 'AltRight') return 'Alt';
+  if (code === 'Enter') return 'Entrée';
+  if (code === 'ArrowUp') return '↑';
+  if (code === 'ArrowDown') return '↓';
+  if (code === 'ArrowLeft') return '←';
+  if (code === 'ArrowRight') return '→';
+  if (code && code.startsWith('Digit')) return code.slice(5);
+  if (code && code.startsWith('Numpad')) return `Num ${code.slice(6)}`;
+  if (key && key.length === 1) return key.toUpperCase();
+  if (code && code.startsWith('Key')) return code.slice(3);
+  return code || '?';
+}
+
+export function getDefaultKeybinds() {
+  const out = {};
+  for (const act of KEYBIND_ACTIONS) {
+    out[act.id] = { code: act.defaultCode, label: act.defaultLabel };
+  }
+  return out;
+}
+
+export function loadKeybinds() {
+  const defaults = getDefaultKeybinds();
+  try {
+    const raw = localStorage.getItem(KEYBINDS_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return defaults;
+    for (const act of KEYBIND_ACTIONS) {
+      const entry = parsed[act.id];
+      if (entry && typeof entry.code === 'string' && entry.code.length > 0) {
+        defaults[act.id] = {
+          code: entry.code,
+          label: typeof entry.label === 'string' && entry.label ? entry.label : formatKeyLabel(entry.code),
+        };
+      }
+    }
+  } catch {}
+  return defaults;
+}
+
+export function saveKeybinds(binds) {
+  try {
+    localStorage.setItem(KEYBINDS_STORAGE_KEY, JSON.stringify(binds));
+  } catch {}
+}

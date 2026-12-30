@@ -10,6 +10,8 @@
   --green: #22c55e;
   --red: #ef4444;
   --cyan: #22d3ee;
+  --font-display: 'Rubik', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
 }
 
 * {
@@ -22,7 +24,7 @@ html, body {
   min-height: 100%;
   background: #0B0D10;
   color: var(--text);
-  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  font-family: var(--font-body);
   overflow-x: hidden;
 }
 
@@ -1024,12 +1026,56 @@ html, body {
   box-shadow: 5px 5px 0 #090A0D;
 }
 #setupOverlay .game-title {
+  font-family: var(--font-display);
   text-transform: uppercase;
   font-weight: 900;
   color: #FFFFFF;
   -webkit-text-stroke: 1.5px #090A0D;
   paint-order: stroke fill;
   text-shadow: 3px 3px 0 #090A0D;
+}
+#setupOverlay .btn-primary,
+#setupOverlay .segmented button,
+#setupOverlay .room-code-big,
+#setupOverlay .online-count-badge,
+#setupOverlay .leg,
+.modal-title {
+  font-family: var(--font-display);
+}
+.has-slider {
+  position: relative;
+}
+.seg-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 999px;
+  background: #FF8A00;
+  border: 2px solid #090A0D;
+  pointer-events: none;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              height 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.has-slider.no-anim .seg-indicator {
+  transition: none !important;
+}
+.has-slider > button {
+  position: relative;
+  z-index: 1;
+}
+.has-slider > button.active {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+@keyframes panelSlideIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.panel-enter {
+  animation: panelSlideIn 0.25s ease-out both;
 }
 #setupOverlay .game-title .accent {
   color: #FF8A00;

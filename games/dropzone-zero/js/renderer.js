@@ -484,14 +484,34 @@ export class Renderer {
     const box = game.getWallPreview(p, p.angle + p.buildAngleOffset, p.buildMaterial);
     const cfg = BUILD_COSTS[p.buildMaterial];
     const canAfford = p[cfg.res] >= cfg.cost;
+    const isWood = p.buildMaterial === 'wood';
+    const strokeCol = !canAfford ? '#FF4D4D' : (isWood ? '#FF8A00' : '#38BDF8');
+    const fillCol = !canAfford ? 'rgba(255, 77, 77, 0.32)' : (isWood ? 'rgba(255, 138, 0, 0.34)' : 'rgba(56, 189, 248, 0.34)');
     ctx.save();
-    ctx.fillStyle = canAfford ? 'rgba(56, 189, 248, 0.35)' : 'rgba(239, 68, 68, 0.35)';
-    ctx.strokeStyle = canAfford ? '#38bdf8' : '#ef4444';
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([6, 4]);
+    ctx.fillStyle = fillCol;
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 5]);
     ctx.fillRect(box.x, box.y, box.w, box.h);
     ctx.strokeRect(box.x, box.y, box.w, box.h);
     ctx.setLineDash([]);
+
+    // Compact material label above preview
+    const lx = box.x + box.w / 2;
+    const ly = box.y - 14;
+    const label = `${isWood ? 'BOIS' : 'MÉTAL'} (${cfg.cost})`;
+    ctx.font = '800 11px Rubik, sans-serif';
+    const tw = ctx.measureText(label).width + 12;
+    ctx.fillStyle = '#090A0D';
+    this._roundRect(ctx, lx - tw / 2, ly - 9, tw, 18, 9);
+    ctx.fill();
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = canAfford ? '#FFFFFF' : '#FCA5A5';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, lx, ly + 0.5);
     ctx.restore();
   }
 

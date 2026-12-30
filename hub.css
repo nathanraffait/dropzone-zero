@@ -13,7 +13,9 @@
   --accent-2: #FFD23F;
   --green: #2EC4B6;
   --danger: #FF4D4D;
-  --ease-apple: cubic-bezier(0.16, 1, 0.3, 1);
+  --font-display: 'Rubik', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 * {
@@ -28,7 +30,7 @@ html, body {
   background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1.5px, transparent 1.5px);
   background-size: 18px 18px;
   color: var(--text);
-  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  font-family: var(--font-body);
   line-height: 1.5;
   overflow-x: hidden;
 }
@@ -207,41 +209,89 @@ html, body {
   box-shadow: 5px 5px 0 var(--ink);
 }
 
+.hero h1,
+.logo,
+.section-head h2,
+.card-title,
+.card-play,
+.card-badge,
+.btn-ghost,
+.filter-chip {
+  font-family: var(--font-display);
+}
+
 .filters {
-  display: flex;
+  position: relative;
+  display: inline-flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 9px;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--input-bg);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
 }
 
 .filter-chip {
-  border: 2px solid var(--ink);
-  background: var(--surface);
-  color: #E2E8F0;
+  position: relative;
+  z-index: 1;
+  border: 2px solid transparent;
+  background: transparent;
+  color: #B0B8C9;
   padding: 7px 15px;
   border-radius: 999px;
   font-size: 13px;
   font-weight: 800;
-  box-shadow: 3px 3px 0 var(--ink);
   cursor: pointer;
-  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease, color 0.14s ease;
+  transition: color 0.18s ease, transform 0.14s ease;
 }
 
 .filter-chip:hover {
   color: #FFFFFF;
-  background: var(--surface-hover);
-  transform: translate(-2px, -2px);
-  box-shadow: 5px 5px 0 var(--ink);
-}
-.filter-chip:active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--ink);
 }
 
 .filter-chip.active {
   background: var(--accent);
   color: var(--ink);
   border-color: var(--ink);
+}
+
+.has-slider {
+  position: relative;
+}
+.seg-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  border: 2px solid var(--ink);
+  pointer-events: none;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              height 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.has-slider.no-anim .seg-indicator {
+  transition: none !important;
+}
+.has-slider > button {
+  position: relative;
+  z-index: 1;
+}
+.has-slider > button.active {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+@keyframes panelSlideIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.panel-enter {
+  animation: panelSlideIn 0.25s ease-out both;
 }
 
 /* ===== GRID ===== */

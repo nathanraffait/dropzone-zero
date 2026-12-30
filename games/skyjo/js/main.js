@@ -165,14 +165,62 @@ function renderPlayerInputs() {
   }
 }
 
+function attachSlidingIndicator(container, itemSelector = 'button') {
+  if (!container) return { refresh() {} };
+  let pill = container.querySelector(':scope > .seg-indicator');
+  if (!pill) {
+    pill = document.createElement('span');
+    pill.className = 'seg-indicator';
+    pill.setAttribute('aria-hidden', 'true');
+    container.prepend(pill);
+  }
+  container.classList.add('has-slider');
+  const update = (animate = true) => {
+    const active = container.querySelector(`${itemSelector}.active`);
+    if (!active || active.offsetWidth === 0) return;
+    if (!animate) container.classList.add('no-anim');
+    pill.style.width = `${active.offsetWidth}px`;
+    pill.style.height = `${active.offsetHeight}px`;
+    pill.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
+    if (!animate) {
+      void pill.offsetWidth;
+      container.classList.remove('no-anim');
+    }
+  };
+  update(false);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => update(false));
+  }
+  window.addEventListener('resize', () => update(false));
+  return { refresh: update };
+}
+
+function animatePanelEnter(el) {
+  if (!el) return;
+  el.classList.remove('panel-enter');
+  void el.offsetWidth;
+  el.classList.add('panel-enter');
+}
+
+const modeSlider = attachSlidingIndicator($('modeSelect'), 'button');
+const countSlider = attachSlidingIndicator($('countSelect'), 'button');
+
 function setSetupMode(mode, autoCreateOnline = true) {
+  const prev = setupMode;
   setupMode = mode;
   $('modeSelect').querySelectorAll('button').forEach((b) => {
     b.classList.toggle('active', b.dataset.mode === mode);
   });
+  modeSlider.refresh(true);
   $('localModeHint').classList.toggle('hidden', mode !== 'local');
   $('offlineSetup').classList.toggle('hidden', mode === 'online');
   $('onlinePanel').classList.toggle('hidden', mode !== 'online');
+  if (mode === 'local' && prev !== 'local') animatePanelEnter($('localModeHint'));
+  if (mode === 'online' && prev !== 'online') animatePanelEnter($('onlinePanel'));
+  if (mode !== 'online') {
+    countSlider.refresh(false);
+    if (prev === 'online') animatePanelEnter($('offlineSetup'));
+  }
   showJoinFeedback('');
 
   if (mode === 'online') {
@@ -183,6 +231,7 @@ function setSetupMode(mode, autoCreateOnline = true) {
   } else {
     mp.cleanup();
     renderPlayerInputs();
+    if (prev !== mode) animatePanelEnter($('playerInputs'));
     updateStartButtonState();
   }
 }
@@ -195,8 +244,10 @@ $('countSelect').querySelectorAll('button').forEach((btn) => {
   btn.addEventListener('click', () => {
     $('countSelect').querySelectorAll('button').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
+    countSlider.refresh(true);
     setupCount = Number(btn.dataset.count);
     renderPlayerInputs();
+    animatePanelEnter($('playerInputs'));
   });
 });
 
@@ -869,6 +920,8 @@ window.addEventListener('keydown', (e) => {
 
 // Init
 renderPlayerInputs();
+modeSlider.refresh(false);
+countSlider.refresh(false);
 
 const urlRoom = sanitizeRoomCode(new URLSearchParams(window.location.search).get('room'));
 if (urlRoom.length >= 3) {

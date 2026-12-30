@@ -1,7 +1,7 @@
-import { SKINS, WEAPONS, RARITIES } from './config.js';
+import { SKINS, WEAPONS, RARITIES, KEYBIND_ACTIONS, getDefaultKeybinds, loadKeybinds, saveKeybinds, formatKeyLabel } from './config.js?v=2';
 import { audio } from './audio.js';
-import { Game } from './game.js?v=10';
-import { Renderer } from './renderer.js';
+import { Game } from './game.js?v=11';
+import { Renderer } from './renderer.js?v=2';
 import { MultiplayerManager } from './multiplayer.js?v=10';
 
 const $ = (id) => document.getElementById(id);
@@ -40,6 +40,46 @@ SKINS.forEach((skin, idx) => {
   skinPicker.appendChild(dot);
 });
 
+function attachSlidingIndicator(container, itemSelector = 'button') {
+  if (!container) return { refresh() {} };
+  let pill = container.querySelector(':scope > .seg-indicator');
+  if (!pill) {
+    pill = document.createElement('span');
+    pill.className = 'seg-indicator';
+    pill.setAttribute('aria-hidden', 'true');
+    container.prepend(pill);
+  }
+  container.classList.add('has-slider');
+  const update = (animate = true) => {
+    const active = container.querySelector(`${itemSelector}.active`);
+    if (!active || active.offsetWidth === 0) return;
+    if (!animate) container.classList.add('no-anim');
+    pill.style.width = `${active.offsetWidth}px`;
+    pill.style.height = `${active.offsetHeight}px`;
+    pill.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
+    if (!animate) {
+      void pill.offsetWidth;
+      container.classList.remove('no-anim');
+    }
+  };
+  update(false);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => update(false));
+  }
+  window.addEventListener('resize', () => update(false));
+  return { refresh: update };
+}
+
+function animatePanelEnter(el) {
+  if (!el) return;
+  el.classList.remove('panel-enter');
+  void el.offsetWidth;
+  el.classList.add('panel-enter');
+}
+
+const modeSlider = attachSlidingIndicator($('modeSelect'), 'button');
+const duoTeamSlider = attachSlidingIndicator($('duoTeamToggle'), 'button');
+
 // Mode selector: ONLY Solo & Duo
 $('modeSelect').querySelectorAll('button').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -47,6 +87,7 @@ $('modeSelect').querySelectorAll('button').forEach(btn => {
     const modeChanged = nextMode !== selectedMode;
     $('modeSelect').querySelectorAll('button').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
+    modeSlider.refresh(true);
     selectedMode = nextMode;
 
     if (!isSearching || modeChanged) {
@@ -61,6 +102,8 @@ $('modeSelect').querySelectorAll('button').forEach(btn => {
 
     if (selectedMode === 'duo') {
       $('duoPanel').classList.remove('hidden');
+      animatePanelEnter($('duoPanel'));
+      duoTeamSlider.refresh(false);
       autoCreateDuoRoom();
     } else {
       $('duoPanel').classList.add('hidden');
@@ -73,6 +116,7 @@ $('duoTeamToggle').querySelectorAll('button').forEach(btn => {
   btn.addEventListener('click', () => {
     $('duoTeamToggle').querySelectorAll('button').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
+    duoTeamSlider.refresh(true);
     sameTeam = btn.dataset.team === 'coop';
   });
 });
@@ -499,7 +543,9 @@ if (urlRoom) {
   const cleanCode = urlRoom.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
   selectedMode = 'duo';
   $('modeSelect').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.mode === 'duo'));
+  modeSlider.refresh(false);
   $('duoPanel').classList.remove('hidden');
+  duoTeamSlider.refresh(false);
   $('joinCodeInput').value = cleanCode;
   $('roomCodeVal').textContent = cleanCode;
   $('duoStatus').textContent = `Connexion au Duo ${cleanCode}...`;
@@ -618,9 +664,136 @@ $('btnBuildToggle').addEventListener('click', () => {
   game.toggleBuildMode();
 });
 
+$('buildPanel').querySelectorAll('.bp-item').forEach((el) => {
+  el.addEventListener('click', () => {
+    if (game.me && el.dataset.mat) {
+      game.me.buildMaterial = el.dataset.mat;
+      audio.playReload();
+    }
+  });
+});
+
+// ===== PARAMÈTRES DES TOUCHES (MODALE + LOCALSTORAGE) =====
+let currentKeybinds = loadKeybinds();
+let listeningActionId = null;
+const settingsModal = $('settingsModal');
+
+function syncControlsLegendAndHUD() {
+  const b = currentKeybinds;
+  const k = (id) => escapeHtml(b[id]?.label || '?');
+  const buildLabel = $('buildStateLabel');
+  if (buildLabel) buildLabel.textContent = b.build?.label || 'B';
+  const bpBuildKey = $('bpBuildKey');
+  if (bpBuildKey) bpBuildKey.textContent = b.build?.label || 'B';
+  const bpHint = $('bpHint');
+  if (bpHint) {
+    bpHint.textContent = `Clic gauche : poser · ${b.cycleMat?.label || 'Clic droit'} : Bois ↔ Métal · ${b.slot1?.label || '1'}–${b.slot4?.label || '4'} / ${b.build?.label || 'B'} : quitter`;
+  }
+  const legend = $('controlsLegend');
+  if (legend) {
+    legend.innerHTML = `
+      <div><kbd>${k('up')}</kbd><kbd>${k('left')}</kbd><kbd>${k('down')}</kbd><kbd>${k('right')}</kbd> Bouger</div>
+      <div><kbd>Souris</kbd> Viser &amp; Tirer</div>
+      <div><kbd>${k('cycleMat')}</kbd> Bois ↔ Métal</div>
+      <div><kbd>${k('jump')}</kbd> Sauter / Roulade</div>
+      <div><kbd>${k('interact')}</kbd> Interagir / Véhicule</div>
+      <div><kbd>${k('reload')}</kbd> Recharger</div>
+      <div><kbd>${k('build')}</kbd> Mode Construction</div>
+      <div><kbd>${k('grenade')}</kbd> Grenade · <kbd>${k('heal')}</kbd> Soin · <kbd>${k('shield')}</kbd> Bouclier</div>
+      <div><kbd>${k('slot1')}</kbd>–<kbd>${k('slot4')}</kbd> Armes · <kbd>${k('map')}</kbd> Carte</div>
+    `;
+  }
+}
+
+function renderKeybindsList() {
+  const wrap = $('keybindsList');
+  wrap.innerHTML = '';
+  for (const act of KEYBIND_ACTIONS) {
+    const isListening = listeningActionId === act.id;
+    const row = document.createElement('div');
+    row.className = 'kb-row';
+    const labelSpan = document.createElement('span');
+    labelSpan.className = 'kb-label';
+    labelSpan.textContent = act.label;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `kb-btn${isListening ? ' listening' : ''}`;
+    btn.textContent = isListening ? 'Appuie sur une touche…' : (currentKeybinds[act.id]?.label || act.defaultLabel);
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      listeningActionId = listeningActionId === act.id ? null : act.id;
+      renderKeybindsList();
+    });
+    row.appendChild(labelSpan);
+    row.appendChild(btn);
+    wrap.appendChild(row);
+  }
+}
+
+function openSettingsModal() {
+  listeningActionId = null;
+  renderKeybindsList();
+  settingsModal.classList.remove('hidden');
+  game.mouse.down = false;
+  game.mouse.rightDown = false;
+  game.keys = {};
+}
+
+function closeSettingsModal() {
+  listeningActionId = null;
+  settingsModal.classList.add('hidden');
+}
+
+$('openSettingsMenuBtn').addEventListener('click', openSettingsModal);
+$('openSettingsHudBtn').addEventListener('click', openSettingsModal);
+$('closeSettingsBtn').addEventListener('click', closeSettingsModal);
+$('closeSettingsXBtn').addEventListener('click', closeSettingsModal);
+$('resetKeybindsBtn').addEventListener('click', () => {
+  currentKeybinds = getDefaultKeybinds();
+  saveKeybinds(currentKeybinds);
+  game.setKeybinds(currentKeybinds);
+  listeningActionId = null;
+  renderKeybindsList();
+  syncControlsLegendAndHUD();
+});
+
+syncControlsLegendAndHUD();
+
 // Window & input events
 window.addEventListener('resize', () => renderer.resize());
 window.addEventListener('keydown', (e) => {
+  if (listeningActionId) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.code === 'Escape') {
+      listeningActionId = null;
+      renderKeybindsList();
+      return;
+    }
+    currentKeybinds[listeningActionId] = {
+      code: e.code,
+      label: formatKeyLabel(e.code, e.key),
+    };
+    saveKeybinds(currentKeybinds);
+    game.setKeybinds(currentKeybinds);
+    listeningActionId = null;
+    renderKeybindsList();
+    syncControlsLegendAndHUD();
+    return;
+  }
+
+  if (e.code === 'Escape') {
+    if (!settingsModal.classList.contains('hidden')) {
+      closeSettingsModal();
+    } else if (game.showBigMap) {
+      game.showBigMap = false;
+    } else if (game.phase === 'playing') {
+      openSettingsModal();
+    }
+    return;
+  }
+
+  if (!settingsModal.classList.contains('hidden')) return;
   if (document.activeElement?.tagName === 'INPUT') return;
   if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
     e.preventDefault();
@@ -633,11 +806,26 @@ window.addEventListener('mousemove', (e) => {
   game.mouse.y = e.clientY;
 });
 window.addEventListener('mousedown', (e) => {
-  if (e.target.closest('button, input, .menu-card, .end-card')) return;
+  if (listeningActionId && e.button === 2 && listeningActionId === 'cycleMat') {
+    e.preventDefault();
+    e.stopPropagation();
+    currentKeybinds.cycleMat = { code: 'MouseRight', label: 'Clic droit' };
+    saveKeybinds(currentKeybinds);
+    game.setKeybinds(currentKeybinds);
+    listeningActionId = null;
+    renderKeybindsList();
+    syncControlsLegendAndHUD();
+    return;
+  }
+  if (!settingsModal.classList.contains('hidden')) return;
+  if (e.target.closest('button, input, .menu-card, .end-card, .settings-card, .bp-item')) return;
   game.onMouseDown(e.button);
 });
 window.addEventListener('mouseup', (e) => game.onMouseUp(e.button));
-window.addEventListener('wheel', (e) => game.onWheel(e.deltaY), { passive: true });
+window.addEventListener('wheel', (e) => {
+  if (!settingsModal.classList.contains('hidden')) return;
+  game.onWheel(e.deltaY);
+}, { passive: true });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // Main loop
