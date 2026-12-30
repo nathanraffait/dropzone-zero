@@ -66,7 +66,7 @@ liveCount.textContent = `${playableGames.length} jeu${playableGames.length > 1 ?
 function renderThumb(game) {
   if (game.thumbType === 'dropzone') {
     return `
-      <div class="card-thumb" style="background:#0C0C0D;">
+      <div class="card-thumb" style="background:#101114;">
         <span class="card-badge live">Jouable</span>
         <div class="dz-art">
           <svg viewBox="0 0 120 42" width="120" height="42" aria-hidden="true">
@@ -81,7 +81,7 @@ function renderThumb(game) {
   }
   if (game.thumbType === 'capital') {
     return `
-      <div class="card-thumb" style="background:#0C0C0D;">
+      <div class="card-thumb" style="background:#101114;">
         <span class="card-badge live">Jouable</span>
         <div class="dz-art">
           <svg viewBox="0 0 120 44" width="120" height="44" aria-hidden="true">
@@ -100,7 +100,7 @@ function renderThumb(game) {
   }
   if (game.thumbType === 'skyjo') {
     return `
-      <div class="card-thumb" style="background:#0C0C0D;">
+      <div class="card-thumb" style="background:#101114;">
         <span class="card-badge live">Jouable</span>
         <div class="dz-art">
           <svg viewBox="0 0 120 48" width="120" height="48" aria-hidden="true">
