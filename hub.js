@@ -27,6 +27,17 @@ const GAMES = [
     thumbType: 'capital',
   },
   {
+    id: 'skyjo',
+    title: 'Skyjo',
+    description:
+      "Jeu de cartes stratégique : minimise ton score sur ta grille de 12 cartes, élimine les colonnes identiques et surveille la limite des 100 points.",
+    url: './games/skyjo/index.html',
+    status: 'live',
+    categories: ['arcade'],
+    tags: ['Cartes', 'Stratégie', 'Solo IA / Local'],
+    thumbType: 'skyjo',
+  },
+  {
     id: 'soon-action-2',
     title: 'Nouveau jeu #3',
     description:
@@ -83,6 +94,34 @@ function renderThumb(game) {
             <rect x="86" y="20" width="10" height="16" rx="2" fill="#4ade80"/>
           </svg>
           <div class="dz-art-title">MONO<span>POLIS</span></div>
+        </div>
+      </div>
+    `;
+  }
+  if (game.thumbType === 'skyjo') {
+    return `
+      <div class="card-thumb" style="background: radial-gradient(circle at 20% 22%, rgba(99,102,241,0.42), transparent 52%), radial-gradient(circle at 82% 76%, rgba(34,211,238,0.34), transparent 54%), linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #0c4a6e 100%);">
+        <span class="card-badge live">Jouable</span>
+        <div class="dz-art">
+          <svg viewBox="0 0 120 48" width="120" height="48" aria-hidden="true">
+            <g transform="translate(30,26) rotate(-14)">
+              <rect x="-11" y="-16" width="22" height="32" rx="4" fill="#4f46e5" stroke="#c7d2fe" stroke-width="1.5"/>
+              <text x="0" y="5" text-anchor="middle" fill="#fff" font-size="11" font-weight="900">-2</text>
+            </g>
+            <g transform="translate(50,23) rotate(-4)">
+              <rect x="-11" y="-16" width="22" height="32" rx="4" fill="#06b6d4" stroke="#cffafe" stroke-width="1.5"/>
+              <text x="0" y="5" text-anchor="middle" fill="#082f49" font-size="12" font-weight="900">0</text>
+            </g>
+            <g transform="translate(70,23) rotate(5)">
+              <rect x="-11" y="-16" width="22" height="32" rx="4" fill="#22c55e" stroke="#dcfce7" stroke-width="1.5"/>
+              <text x="0" y="5" text-anchor="middle" fill="#052e16" font-size="12" font-weight="900">4</text>
+            </g>
+            <g transform="translate(90,26) rotate(14)">
+              <rect x="-11" y="-16" width="22" height="32" rx="4" fill="#ef4444" stroke="#fee2e2" stroke-width="1.5"/>
+              <text x="0" y="5" text-anchor="middle" fill="#fff" font-size="10.5" font-weight="900">12</text>
+            </g>
+          </svg>
+          <div class="dz-art-title">SKY<span>JO</span></div>
         </div>
       </div>
     `;
