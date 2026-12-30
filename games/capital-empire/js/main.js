@@ -1757,9 +1757,43 @@ const TUT_STEPS = [
 ];
 
 let tutIdx = -1;
+let tutFromLobby = false;
 const tutLayer = $('tutorialLayer');
 const tutHighlight = $('tutHighlight');
 const tutTooltip = $('tutTooltip');
+
+function startTutorialDemoMatch() {
+  cancelAllAnimations();
+  hostDisconnectedMsg = '';
+  pendingOnlineOffer = null;
+  pendingHumanOffer = null;
+  remoteRollPromise = null;
+  isOnlineGame = false;
+  myPlayerId = 0;
+  $('cardModal').classList.add('hidden');
+  $('endOverlay').classList.add('hidden');
+  $('tradeModal').classList.add('hidden');
+  $('tradeConfirmModal').classList.add('hidden');
+
+  const configs = PLAYER_PRESETS.slice(0, 4).map((preset, i) => ({
+    name: i === 0 ? preset.defaultName : preset.botName,
+    color: preset.color,
+    icon: preset.icon,
+    isBot: i > 0,
+  }));
+  game.startGame({ playerConfigs: configs });
+  visualPositions.clear();
+  lastKnownMoney.clear();
+  displayedMoney.clear();
+  for (const p of game.players) visualPositions.set(p.id, p.position);
+  selectedTileIdx = 1;
+  landedTileIdx = null;
+  buildPlayersListDOM();
+  syncAllMoneyCounters(true);
+  $('setupOverlay').classList.add('hidden');
+  $('gameLayout').classList.remove('hidden');
+  renderAll();
+}
 
 function positionTutorialStep() {
   if (tutIdx < 0 || tutIdx >= TUT_STEPS.length) return;
@@ -1793,8 +1827,9 @@ function positionTutorialStep() {
 
 function startTutorial() {
   closeRules();
-  if ($('gameLayout').classList.contains('hidden')) {
-    startNewMatch();
+  tutFromLobby = $('gameLayout').classList.contains('hidden');
+  if (tutFromLobby) {
+    startTutorialDemoMatch();
   }
   tutIdx = 0;
   tutLayer.classList.remove('hidden');
@@ -1804,6 +1839,10 @@ function startTutorial() {
 function closeTutorial() {
   tutIdx = -1;
   tutLayer.classList.add('hidden');
+  if (tutFromLobby) {
+    tutFromLobby = false;
+    returnToSetup();
+  }
 }
 
 $('setupTutBtn').addEventListener('click', startTutorial);

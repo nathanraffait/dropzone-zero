@@ -52,27 +52,32 @@ html, body {
   z-index: 30;
 }
 
+#menuOverlay.overlay {
+  background: rgba(11, 13, 16, 0.86);
+  backdrop-filter: blur(2px);
+}
+
 /* ===== MENU ===== */
 .menu-card {
   width: min(560px, 92vw);
   padding: 28px 30px;
-  border-radius: 18px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  border-radius: 10px;
+  background: #13161C;
+  border: 1px solid #232833;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
   text-align: center;
 }
 
 .brand-badge {
   display: inline-block;
-  font-size: 11px;
-  letter-spacing: 2px;
+  font-size: 10.5px;
+  letter-spacing: 1.5px;
   font-weight: 700;
-  color: var(--accent-2);
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  padding: 5px 12px;
-  border-radius: 999px;
+  color: var(--accent);
+  background: #0E1015;
+  border: 1px solid #232833;
+  padding: 4px 10px;
+  border-radius: 4px;
   margin-bottom: 10px;
 }
 
@@ -116,9 +121,9 @@ html, body {
 }
 
 .field input {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  background: #0E1015;
+  border: 1px solid #232833;
+  border-radius: 6px;
   padding: 10px 12px;
   color: var(--text);
   font-size: 14px;
@@ -133,9 +138,9 @@ html, body {
 
 .segmented {
   display: flex;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  background: #0E1015;
+  border: 1px solid #232833;
+  border-radius: 6px;
   padding: 3px;
   gap: 3px;
 }
@@ -143,7 +148,7 @@ html, body {
 .segmented button {
   flex: 1;
   border: none;
-  border-radius: 7px;
+  border-radius: 4px;
   padding: 7px 6px;
   background: transparent;
   color: var(--muted);
@@ -155,7 +160,7 @@ html, body {
 
 .segmented button.active {
   background: var(--accent);
-  color: #111;
+  color: #0B0D10;
 }
 
 .skin-picker {
@@ -182,71 +187,69 @@ html, body {
 
 .skin-dot.active {
   border-color: #fff;
-  transform: scale(1.15);
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.55);
+  transform: scale(1.1);
+  box-shadow: 0 0 0 2px #F59E0B;
 }
 
 .btn-primary {
   width: 100%;
-  padding: 14px 20px;
+  padding: 13px 20px;
   border: none;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #f59e0b, #ea580c);
-  color: #111;
-  font-weight: 900;
-  font-size: 16px;
-  letter-spacing: 1px;
+  border-radius: 6px;
+  background: #F59E0B;
+  color: #0B0D10;
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.6px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  box-shadow: 0 10px 28px rgba(245, 158, 11, 0.35);
-  transition: transform 0.12s, filter 0.12s;
+  box-shadow: none;
+  transition: background 0.15s;
 }
 
 .btn-primary:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.08);
+  background: #D97706;
 }
 
 .btn-secondary {
-  padding: 14px 22px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.08);
+  padding: 12px 20px;
+  border-radius: 6px;
+  border: 1px solid #232833;
+  background: #1B202A;
   color: var(--text);
-  font-weight: 800;
-  font-size: 14px;
+  font-weight: 700;
+  font-size: 13.5px;
   cursor: pointer;
-  transition: background 0.12s;
+  transition: background 0.15s, border-color 0.15s;
 }
 
 .btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: #242B38;
+  border-color: #363D4D;
 }
 
 .back-hub-btn {
   position: fixed;
-  top: 18px;
-  left: 18px;
+  top: 16px;
+  left: 16px;
   z-index: 40;
   text-decoration: none;
   color: var(--text);
-  background: rgba(14, 22, 29, 0.84);
-  border: 1px solid var(--border);
-  padding: 9px 14px;
-  border-radius: 10px;
-  font-size: 13px;
+  background: #13161C;
+  border: 1px solid #232833;
+  padding: 8px 13px;
+  border-radius: 6px;
+  font-size: 12.5px;
   font-weight: 700;
-  backdrop-filter: blur(6px);
-  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+  transition: border-color 0.15s, background 0.15s;
 }
 
 .back-hub-btn:hover {
   border-color: var(--accent);
-  background: rgba(245, 158, 11, 0.18);
-  transform: translateY(-1px);
+  background: #1B202A;
 }
 
 .hub-link-btn {
@@ -260,9 +263,9 @@ html, body {
 .duo-panel {
   margin-bottom: 14px;
   padding: 12px 14px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #0E1015;
+  border: 1px solid #232833;
 }
 
 .duo-cols {
@@ -323,9 +326,9 @@ html, body {
   flex: 1;
   min-width: 72px;
   max-width: 110px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  background: #13161C;
+  border: 1px solid #232833;
+  border-radius: 6px;
   padding: 7px 9px;
   color: var(--text);
   font-size: 13px;
@@ -343,9 +346,9 @@ html, body {
 .duo-team-toggle {
   display: inline-flex;
   align-self: flex-start;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  background: #13161C;
+  border: 1px solid #232833;
+  border-radius: 6px;
   padding: 2px;
   gap: 2px;
 }
@@ -357,31 +360,32 @@ html, body {
   font-size: 11px;
   font-weight: 700;
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: 4px;
   cursor: pointer;
 }
 
 .duo-team-toggle button.active {
   background: var(--accent);
-  color: #111;
+  color: #0B0D10;
 }
 
 .btn-secondary.small {
   padding: 7px 11px;
   font-size: 11.5px;
-  border-radius: 9px;
+  border-radius: 6px;
   white-space: nowrap;
 }
 
 .net-status {
   margin-bottom: 10px;
   padding: 7px 12px;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
-  color: #fde68a;
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #FDE68A;
+  background: #0E1015;
+  border: 1px solid #232833;
+  border-left: 3px solid #F59E0B;
 }
 
 .match-bar {
@@ -390,9 +394,10 @@ html, body {
   pointer-events: auto;
   margin-top: 10px;
   padding: 10px 12px;
-  border-radius: 12px;
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.42);
+  border-radius: 8px;
+  background: #0E1015;
+  border: 1px solid #232833;
+  border-left: 3px solid #F59E0B;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -414,13 +419,13 @@ html, body {
 }
 
 .btn-secondary.accent-outline {
-  border-color: rgba(245, 158, 11, 0.65);
-  background: rgba(245, 158, 11, 0.16);
-  color: #fde68a;
+  border-color: #F59E0B;
+  background: #1B202A;
+  color: #FDE68A;
 }
 
 .btn-secondary.accent-outline:hover {
-  background: rgba(245, 158, 11, 0.28);
+  background: #242B38;
 }
 
 .match-bar-info {

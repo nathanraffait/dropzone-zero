@@ -1,15 +1,16 @@
 :root {
-  --bg: #080c12;
-  --surface: rgba(16, 23, 34, 0.82);
-  --surface-hover: rgba(23, 33, 48, 0.94);
-  --border: rgba(255, 255, 255, 0.1);
-  --border-strong: rgba(245, 158, 11, 0.5);
-  --text: #f1f5f9;
-  --muted: #94a3b8;
-  --accent: #f59e0b;
-  --accent-2: #fb923c;
-  --violet: #8b5cf6;
-  --green: #22c55e;
+  --bg: #0B0D10;
+  --surface: #13161C;
+  --surface-hover: #181C24;
+  --input-bg: #0E1015;
+  --border: #232833;
+  --border-strong: #F59E0B;
+  --text: #F1F5F9;
+  --muted: #94A3B8;
+  --accent: #F59E0B;
+  --accent-hover: #D97706;
+  --accent-2: #F59E0B;
+  --green: #16A34A;
 }
 
 * {
@@ -27,41 +28,6 @@ html, body {
   overflow-x: hidden;
 }
 
-/* ===== BACKGROUND ===== */
-.bg-grid {
-  position: fixed;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: 48px 48px;
-  pointer-events: none;
-  z-index: -2;
-}
-
-.bg-glow {
-  position: fixed;
-  border-radius: 50%;
-  filter: blur(110px);
-  opacity: 0.25;
-  pointer-events: none;
-  z-index: -1;
-}
-.bg-glow-1 {
-  width: 520px;
-  height: 520px;
-  background: #f59e0b;
-  top: -160px;
-  left: -120px;
-}
-.bg-glow-2 {
-  width: 520px;
-  height: 520px;
-  background: #7c3aed;
-  top: 120px;
-  right: -160px;
-}
-
 .container {
   width: min(1140px, 92vw);
   margin: 0 auto;
@@ -76,8 +42,7 @@ html, body {
   position: sticky;
   top: 0;
   z-index: 20;
-  backdrop-filter: blur(12px);
-  background: rgba(8, 12, 18, 0.72);
+  background: #0B0D10;
   border-bottom: 1px solid var(--border);
 }
 
@@ -85,7 +50,7 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 68px;
+  height: 64px;
   gap: 16px;
 }
 
@@ -96,12 +61,17 @@ html, body {
   text-decoration: none;
   color: var(--text);
   font-weight: 900;
-  font-size: 20px;
+  font-size: 19px;
   letter-spacing: -0.3px;
 }
 
-.logo-icon {
-  font-size: 24px;
+.logo-mark {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--accent);
+  display: inline-block;
+  flex-shrink: 0;
 }
 
 .logo-tld {
@@ -120,70 +90,53 @@ html, body {
   gap: 7px;
   font-size: 12px;
   font-weight: 700;
-  color: #bbf7d0;
-  background: rgba(34, 197, 94, 0.14);
-  border: 1px solid rgba(34, 197, 94, 0.35);
-  padding: 6px 12px;
-  border-radius: 999px;
+  color: #CBD5E1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 5px 10px;
+  border-radius: 6px;
 }
 
 .pulse-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--green);
-  box-shadow: 0 0 8px var(--green);
 }
 
 .btn-ghost {
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--surface);
   color: var(--text);
-  padding: 8px 14px;
-  border-radius: 10px;
+  padding: 7px 14px;
+  border-radius: 6px;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+  transition: background 0.15s, border-color 0.15s;
 }
 
 .btn-ghost:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: var(--border-strong);
-  transform: translateY(-1px);
+  background: #1B202A;
+  border-color: var(--accent);
 }
 
 /* ===== HERO ===== */
 .hero {
-  padding: 58px 0 34px;
+  padding: 48px 0 28px;
   text-align: center;
 }
 
-.hero-badge {
-  display: inline-block;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 1.8px;
-  color: #fde68a;
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  padding: 6px 14px;
-  border-radius: 999px;
-  margin-bottom: 18px;
-}
-
 .hero h1 {
-  font-size: clamp(34px, 6vw, 60px);
+  font-size: clamp(32px, 5.5vw, 54px);
   font-weight: 900;
-  line-height: 1.06;
-  letter-spacing: -1px;
+  line-height: 1.08;
+  letter-spacing: -0.8px;
 }
 
+.accent-text,
 .gradient-text {
-  background: linear-gradient(120deg, #fbbf24, #fb923c, #a78bfa);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--accent);
 }
 
 .hero-sub {
@@ -215,19 +168,18 @@ html, body {
 
 .search-wrap input {
   width: 100%;
-  padding: 12px 16px 12px 42px;
-  border-radius: 12px;
+  padding: 11px 14px 11px 40px;
+  border-radius: 6px;
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--input-bg);
   color: var(--text);
-  font-size: 14.5px;
+  font-size: 14px;
   outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s;
 }
 
 .search-wrap input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
 }
 
 .filters {
@@ -239,24 +191,24 @@ html, body {
 
 .filter-chip {
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--surface);
   color: var(--muted);
-  padding: 7px 14px;
-  border-radius: 999px;
+  padding: 6px 13px;
+  border-radius: 6px;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: 0.15s;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
 .filter-chip:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.1);
+  background: #1B202A;
 }
 
 .filter-chip.active {
   background: var(--accent);
-  color: #111;
+  color: #0B0D10;
   border-color: var(--accent);
 }
 
@@ -291,22 +243,22 @@ html, body {
 .game-card {
   display: flex;
   flex-direction: column;
-  border-radius: 18px;
+  border-radius: 10px;
   overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--border);
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
 
 .game-card.playable:hover {
-  transform: translateY(-5px);
-  border-color: var(--border-strong);
-  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
   background: var(--surface-hover);
 }
 
 .game-card.soon {
-  opacity: 0.68;
+  opacity: 0.72;
 }
 
 .card-thumb {
@@ -316,7 +268,8 @@ html, body {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: #0b111d;
+  background: #0E1015;
+  border-bottom: 1px solid var(--border);
 }
 
 .card-thumb::after {
@@ -325,7 +278,7 @@ html, body {
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: radial-gradient(circle at center, rgba(8, 12, 18, 0.08) 35%, rgba(8, 12, 18, 0.52) 100%);
+  background: radial-gradient(circle at center, rgba(11, 13, 16, 0.04) 40%, rgba(11, 13, 16, 0.42) 100%);
 }
 
 .card-preview-canvas {
@@ -338,15 +291,12 @@ html, body {
 }
 
 .card-thumb.dropzone {
-  background:
-    radial-gradient(circle at 25% 30%, rgba(245, 158, 11, 0.35), transparent 55%),
-    radial-gradient(circle at 80% 70%, rgba(168, 85, 247, 0.38), transparent 55%),
-    linear-gradient(135deg, #0f3c5c 0%, #2d6a3e 52%, #1e293b 100%);
+  background: #0E1015;
 }
 
 .card-thumb.soon-bg {
-  background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95));
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: #0E1015;
+  border-bottom: 1px solid var(--border);
 }
 
 .card-thumb.soon-bg::after {
@@ -355,30 +305,30 @@ html, body {
 
 .card-badge {
   position: absolute;
-  top: 12px;
-  left: 12px;
+  top: 10px;
+  left: 10px;
   z-index: 3;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.9px;
-  padding: 4px 10px;
-  border-radius: 999px;
+  letter-spacing: 0.08em;
+  padding: 3px 8px;
+  border-radius: 4px;
   text-transform: uppercase;
 }
 
 .card-badge.live {
-  background: rgba(34, 197, 94, 0.92);
-  color: #052e16;
+  background: #16A34A;
+  color: #FFFFFF;
 }
 
 .card-badge.upcoming {
-  background: rgba(255, 255, 255, 0.14);
-  color: #cbd5e1;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #1B202A;
+  color: #94A3B8;
+  border: 1px solid #2C3340;
 }
 
 .card-body {
-  padding: 18px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -393,8 +343,9 @@ html, body {
 }
 
 .card-title {
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 900;
+  letter-spacing: -0.2px;
 }
 
 .card-desc {
@@ -412,11 +363,11 @@ html, body {
 .tag {
   font-size: 11px;
   font-weight: 700;
-  color: #cbd5e1;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #94A3B8;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
   padding: 3px 8px;
-  border-radius: 6px;
+  border-radius: 4px;
 }
 
 .card-play {
@@ -426,65 +377,43 @@ html, body {
   justify-content: center;
   gap: 8px;
   width: 100%;
-  padding: 11px 16px;
-  border-radius: 11px;
+  padding: 10px 16px;
+  border-radius: 6px;
   text-decoration: none;
-  font-weight: 900;
-  font-size: 14px;
-  letter-spacing: 0.6px;
-  background: linear-gradient(135deg, #f59e0b, #ea580c);
-  color: #111;
-  transition: filter 0.15s, transform 0.15s;
+  font-weight: 800;
+  font-size: 13.5px;
+  letter-spacing: 0.4px;
+  background: var(--accent);
+  color: #0B0D10;
+  transition: background 0.15s;
 }
 
 .card-play:hover {
-  filter: brightness(1.08);
-  transform: translateY(-1px);
+  background: var(--accent-hover);
 }
 
 .card-play.disabled {
-  background: rgba(255, 255, 255, 0.07);
-  color: #64748b;
+  background: #1B202A;
+  color: #64748B;
+  border: 1px solid var(--border);
   cursor: default;
   pointer-events: none;
 }
 
-/* Dropzone mini SVG illustration inside card */
-.dz-art {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  position: relative;
-}
-
-.dz-art-title {
-  font-size: 26px;
-  font-weight: 900;
-  letter-spacing: 1px;
-  color: #fff;
-  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
-}
-
-.dz-art-title span {
-  color: #fbbf24;
-}
-
 .soon-icon {
-  font-size: 46px;
-  opacity: 0.6;
+  font-size: 28px;
+  font-weight: 800;
+  color: #475569;
+  letter-spacing: 0.08em;
 }
 
 .empty-state {
   text-align: center;
-  padding: 50px 20px;
+  padding: 46px 20px;
   color: var(--muted);
   background: var(--surface);
   border: 1px dashed var(--border);
-  border-radius: 16px;
+  border-radius: 10px;
 }
 
 /* ===== FOOTER ===== */

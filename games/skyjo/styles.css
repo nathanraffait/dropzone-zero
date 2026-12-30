@@ -20,7 +20,7 @@
 
 html, body {
   min-height: 100%;
-  background: var(--bg);
+  background: #0B0D10;
   color: var(--text);
   font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
   overflow-x: hidden;
@@ -58,19 +58,17 @@ html, body {
   z-index: 40;
   text-decoration: none;
   color: var(--text);
-  background: rgba(14, 22, 29, 0.88);
-  border: 1px solid var(--border);
-  padding: 8px 13px;
-  border-radius: 10px;
+  background: #13161C;
+  border: 1px solid #232833;
+  padding: 7px 12px;
+  border-radius: 6px;
   font-size: 12.5px;
   font-weight: 700;
-  backdrop-filter: blur(6px);
-  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+  transition: border-color 0.15s, background 0.15s;
 }
 .back-hub-btn:hover {
   border-color: var(--accent);
-  background: rgba(245, 158, 11, 0.18);
-  transform: translateY(-1px);
+  background: #1B202A;
 }
 
 /* ===== OVERLAYS & SETUP ===== */
@@ -1003,6 +1001,88 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* ===== ÉCRAN DE LANCEMENT (FINITION ARTISANALE) ===== */
+#setupOverlay {
+  background: #0B0D10;
+  backdrop-filter: none;
+}
+#setupOverlay .setup-card {
+  background: #13161C;
+  border: 1px solid #232833;
+  border-radius: 10px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+#setupOverlay .leg {
+  border-radius: 4px;
+}
+#setupOverlay .segmented,
+#setupOverlay .pi-row,
+#setupOverlay .online-name-input,
+#setupOverlay .join-code-input {
+  background: #0E1015;
+  border: 1px solid #232833;
+  border-radius: 6px;
+}
+#setupOverlay .segmented button {
+  border-radius: 4px;
+}
+#setupOverlay .segmented button.active {
+  background: #F59E0B;
+  color: #0B0D10;
+}
+#setupOverlay .online-col {
+  background: #0E1015;
+  border: 1px solid #232833;
+  border-radius: 8px;
+}
+#setupOverlay .online-player-row {
+  background: #13161C;
+  border: 1px solid #232833;
+  border-radius: 6px;
+}
+#setupOverlay .pi-tag,
+#setupOverlay .online-count-badge,
+#setupOverlay .online-player-row .op-role {
+  border-radius: 4px;
+}
+#setupOverlay .mode-hint {
+  background: #0E1015;
+  border: 1px solid #232833;
+  border-left: 3px solid #F59E0B;
+  border-radius: 6px;
+  color: #CBD5E1;
+}
+#setupOverlay .btn-primary {
+  background: #F59E0B;
+  color: #0B0D10;
+  border-radius: 6px;
+  box-shadow: none;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+#setupOverlay .btn-primary:hover:not(:disabled) {
+  background: #D97706;
+  transform: none;
+  filter: none;
+}
+#setupOverlay .btn-secondary,
+#setupOverlay .btn-ghost-sm {
+  background: #1B202A;
+  border: 1px solid #232833;
+  border-radius: 6px;
+  color: #CBD5E1;
+}
+#setupOverlay .btn-secondary:hover:not(:disabled),
+#setupOverlay .btn-ghost-sm:hover {
+  background: #242B38;
+  border-color: #3A4252;
+  color: #F1F5F9;
+}
+#setupOverlay .join-code-input:focus,
+#setupOverlay .online-name-input:focus {
+  border-color: #F59E0B;
 }
 
 /* ===== INTERACTIVE TUTORIAL SPOTLIGHT ===== */

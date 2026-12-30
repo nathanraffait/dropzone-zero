@@ -46,7 +46,7 @@ const GAMES = [
     status: 'soon',
     categories: ['action', 'soon'],
     tags: ['Bientôt', 'Action'],
-    icon: '⚡',
+    icon: '+',
   },
 ];
 
@@ -75,7 +75,7 @@ function renderThumb(game) {
   return `
     <div class="card-thumb soon-bg">
       <span class="card-badge upcoming">Bientôt</span>
-      <span class="soon-icon">${game.icon || '🎮'}</span>
+      <span class="soon-icon">${game.icon || '+'}</span>
     </div>
   `;
 }

@@ -774,9 +774,29 @@ const TUT_STEPS = [
 ];
 
 let tutIdx = -1;
+let tutFromLobby = false;
 const tutLayer = $('tutorialLayer');
 const tutHighlight = $('tutHighlight');
 const tutTooltip = $('tutTooltip');
+
+function startTutorialDemoMatch() {
+  clearTimeout(botTimer);
+  hostDisconnectedMsg = '';
+  isOnlineGame = false;
+  myPlayerId = 0;
+  const configs = PLAYER_PRESETS.slice(0, 4).map((preset, i) => ({
+    name: i === 0 ? preset.defaultName : preset.botName,
+    color: preset.color,
+    icon: preset.icon,
+    isBot: i > 0,
+  }));
+  $('setupOverlay').classList.add('hidden');
+  $('roundModal').classList.add('hidden');
+  $('endOverlay').classList.add('hidden');
+  $('gameLayout').classList.remove('hidden');
+  game.startMatch({ mode: 'solo', playerConfigs: configs });
+  renderAll();
+}
 
 function positionTutorialStep() {
   if (tutIdx < 0 || tutIdx >= TUT_STEPS.length) return;
@@ -810,8 +830,9 @@ function positionTutorialStep() {
 
 function startTutorial() {
   closeRules();
-  if ($('gameLayout').classList.contains('hidden')) {
-    startNewMatch();
+  tutFromLobby = $('gameLayout').classList.contains('hidden');
+  if (tutFromLobby) {
+    startTutorialDemoMatch();
   }
   tutIdx = 0;
   tutLayer.classList.remove('hidden');
@@ -821,6 +842,10 @@ function startTutorial() {
 function closeTutorial() {
   tutIdx = -1;
   tutLayer.classList.add('hidden');
+  if (tutFromLobby) {
+    tutFromLobby = false;
+    returnToSetup();
+  }
 }
 
 $('setupTutBtn').addEventListener('click', startTutorial);
