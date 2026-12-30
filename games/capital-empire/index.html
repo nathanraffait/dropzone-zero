@@ -4,22 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Monopolis — Capital Empire</title>
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
-  <div class="bg-grid" aria-hidden="true"></div>
-  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
-  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
-
-  <a href="../../" class="back-hub-btn">← Hub jmefaischier</a>
+  <a href="../../" class="back-hub-btn">← Retour au Launcher</a>
 
   <!-- ===== ÉCRAN DE CONFIGURATION ===== -->
   <div id="setupOverlay" class="overlay">
     <div class="setup-card">
-      <div class="brand-badge">PLATEAU · STRATÉGIE · 2 À 4 JOUEURS</div>
-      <h1 class="game-title">CAPITAL <span class="accent">EMPIRE</span></h1>
+      <div class="setup-top-row">
+        <h1 class="game-title">Monopolis</h1>
+        <div class="header-util-btns">
+          <button type="button" id="setupRulesBtn" class="btn-ghost-sm">Règles</button>
+          <button type="button" id="setupTutBtn" class="btn-ghost-sm">Tutoriel</button>
+        </div>
+      </div>
       <p class="subtitle">
-        Achète des villes à travers 8 pays, bâtis tes résidences et gratte-ciel, encaisse les loyers et mène tes rivaux à la faillite.
+        Capital Empire — 8 pays, 40 cases, construction et négociation entre joueurs.
       </p>
 
       <div class="setup-row">
@@ -89,7 +90,11 @@
       <div class="panel-card">
         <div class="panel-head">
           <h2>Joueurs</h2>
-          <button type="button" id="menuResetBtn" class="btn-ghost-sm">Menu</button>
+          <div class="header-util-btns">
+            <button type="button" id="inGameRulesBtn" class="btn-ghost-sm">Règles</button>
+            <button type="button" id="inGameTutBtn" class="btn-ghost-sm">Tutoriel</button>
+            <button type="button" id="menuResetBtn" class="btn-ghost-sm">Menu</button>
+          </div>
         </div>
         <div id="playersList" class="players-list"></div>
       </div>
@@ -220,6 +225,56 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=2"></script>
+  <!-- ===== MODALE RÈGLES ===== -->
+  <div id="rulesModal" class="overlay hidden">
+    <div class="rules-card">
+      <div class="trade-head">
+        <h2 class="trade-title">Règles — Monopolis</h2>
+        <button type="button" id="closeRulesXBtn" class="btn-ghost-sm" aria-label="Fermer">✕</button>
+      </div>
+      <div class="rules-body">
+        <section class="rules-block">
+          <h3>Objectif</h3>
+          <p>Être le dernier joueur solvable en achetant des villes, des aéroports et des réseaux pour encaisser des loyers et mener les autres joueurs à la faillite.</p>
+        </section>
+        <section class="rules-block">
+          <h3>Déroulement d'un tour</h3>
+          <ul>
+            <li>Lance 2 dés et avance sur le plateau (passage par le Départ : +200 M).</li>
+            <li>Un double permet de rejouer ; 3 doubles d'affilée envoient en Contrôle Douanier.</li>
+            <li>Sur une case libre, achète le bien ou passe. Sur un bien adverse, paie le loyer.</li>
+            <li>Les cases Actualité Mondiale et Imprévu déclenchent des événements aléatoires.</li>
+          </ul>
+        </section>
+        <section class="rules-block">
+          <h3>Monopoles, échanges et victoire</h3>
+          <ul>
+            <li>Posséder toutes les villes d'un pays double le loyer nu et débloque la construction (4 résidences puis 1 gratte-ciel).</li>
+            <li>Utilise « Négocier / Échanger » pour acheter une ville, troquer ou combiner argent et propriétés.</li>
+            <li>En cas de dette, vends des bâtiments ou hypothèque (50 % du prix). Sans fonds suffisants, c'est la faillite.</li>
+          </ul>
+        </section>
+      </div>
+      <button type="button" id="closeRulesBtn" class="btn-primary">Fermer</button>
+    </div>
+  </div>
+
+  <!-- ===== TUTORIEL INTERACTIF (SPOTLIGHT) ===== -->
+  <div id="tutorialLayer" class="tut-layer hidden" aria-live="polite">
+    <div id="tutHighlight" class="tut-highlight"></div>
+    <div id="tutTooltip" class="tut-tooltip">
+      <div class="tut-step-meta">
+        <span id="tutStepCount">Étape 1 / 5</span>
+        <button type="button" id="tutCloseBtn" class="btn-ghost-sm">Fermer le guide</button>
+      </div>
+      <h3 id="tutTitle" class="tut-title"></h3>
+      <p id="tutText" class="tut-text"></p>
+      <div class="tut-footer">
+        <button type="button" id="tutNextBtn" class="btn-primary">Suivant</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js?v=3"></script>
 </body>
 </html>

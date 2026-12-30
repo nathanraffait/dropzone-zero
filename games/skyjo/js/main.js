@@ -414,5 +414,106 @@ function scheduleBotIfNeeded(delay = 600) {
   }, delay);
 }
 
+// ===== RÈGLES & TUTORIEL INTERACTIF =====
+const rulesModal = $('rulesModal');
+const openRules = () => rulesModal.classList.remove('hidden');
+const closeRules = () => rulesModal.classList.add('hidden');
+$('setupRulesBtn').addEventListener('click', openRules);
+$('inGameRulesBtn').addEventListener('click', openRules);
+$('closeRulesBtn').addEventListener('click', closeRules);
+$('closeRulesXBtn').addEventListener('click', closeRules);
+
+const TUT_STEPS = [
+  {
+    selector: '#activeBoard',
+    title: '1. Retourner 2 cartes de départ',
+    text: 'Clique sur 2 cartes cachées de ta grille 3×4. Le joueur ayant la plus haute somme commence la manche.',
+  },
+  {
+    selector: '.center-table',
+    title: '2. Pioche ou Défausse',
+    text: 'À ton tour, clique sur la Défausse pour échanger obligatoirement sa carte visible, ou clique sur la Pioche pour découvrir une carte face cachée.',
+  },
+  {
+    selector: '#activeBoard',
+    title: '3. Échanger ou révéler une carte',
+    text: 'Si tu pioches, échange la carte avec une case de ta grille ou défausse-la puis retourne obligatoirement une carte cachée.',
+  },
+  {
+    selector: '#scoreTable',
+    title: '4. Colonnes identiques et limite des 100 pts',
+    text: 'Aligner 3 cartes visibles identiques en colonne les élimine (0 pt). Surveille le tableau des scores : dès qu’un joueur atteint 100 points, le plus bas total gagne.',
+  },
+];
+
+let tutIdx = -1;
+const tutLayer = $('tutorialLayer');
+const tutHighlight = $('tutHighlight');
+const tutTooltip = $('tutTooltip');
+
+function positionTutorialStep() {
+  if (tutIdx < 0 || tutIdx >= TUT_STEPS.length) return;
+  const step = TUT_STEPS[tutIdx];
+  const target = document.querySelector(step.selector);
+  if (!target) return;
+
+  target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const r = target.getBoundingClientRect();
+  const pad = 6;
+  tutHighlight.style.top = `${Math.max(4, r.top - pad)}px`;
+  tutHighlight.style.left = `${Math.max(4, r.left - pad)}px`;
+  tutHighlight.style.width = `${Math.min(window.innerWidth - 8, r.width + pad * 2)}px`;
+  tutHighlight.style.height = `${Math.min(window.innerHeight - 8, r.height + pad * 2)}px`;
+
+  $('tutStepCount').textContent = `Étape ${tutIdx + 1} / ${TUT_STEPS.length}`;
+  $('tutTitle').textContent = step.title;
+  $('tutText').textContent = step.text;
+  $('tutNextBtn').textContent = tutIdx === TUT_STEPS.length - 1 ? 'Terminer' : 'Suivant';
+
+  const tipW = Math.min(320, window.innerWidth * 0.9);
+  const tipH = 165;
+  let top = r.bottom + 14;
+  if (top + tipH > window.innerHeight - 12) {
+    top = Math.max(12, r.top - tipH - 14);
+  }
+  let left = Math.min(window.innerWidth - tipW - 12, Math.max(12, r.left));
+  tutTooltip.style.top = `${top}px`;
+  tutTooltip.style.left = `${left}px`;
+}
+
+function startTutorial() {
+  closeRules();
+  if ($('gameLayout').classList.contains('hidden')) {
+    startNewMatch();
+  }
+  tutIdx = 0;
+  tutLayer.classList.remove('hidden');
+  setTimeout(positionTutorialStep, 60);
+}
+
+function closeTutorial() {
+  tutIdx = -1;
+  tutLayer.classList.add('hidden');
+}
+
+$('setupTutBtn').addEventListener('click', startTutorial);
+$('inGameTutBtn').addEventListener('click', startTutorial);
+$('tutCloseBtn').addEventListener('click', closeTutorial);
+$('tutNextBtn').addEventListener('click', () => {
+  if (tutIdx >= TUT_STEPS.length - 1) closeTutorial();
+  else {
+    tutIdx++;
+    positionTutorialStep();
+  }
+});
+window.addEventListener('resize', () => { if (tutIdx >= 0) positionTutorialStep(); });
+window.addEventListener('scroll', () => { if (tutIdx >= 0) positionTutorialStep(); }, { passive: true });
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (tutIdx >= 0) closeTutorial();
+    else closeRules();
+  }
+});
+
 // Init
 renderPlayerInputs();
