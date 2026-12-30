@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Monopolis — Capital Empire</title>
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
   <div class="bg-grid" aria-hidden="true"></div>
@@ -26,15 +26,19 @@
         <button type="button" id="setupTutBtn" class="btn-ghost-sm">Tutoriel</button>
       </div>
 
-      <div class="setup-row">
-        <div class="field">
-          <span>MODE</span>
-          <div class="segmented" id="modeSelect">
-            <button type="button" data-mode="solo" class="active">Solo vs IA</button>
-            <button type="button" data-mode="local">Local (Pass &amp; Play)</button>
-          </div>
+      <div class="field">
+        <span>MODE</span>
+        <div class="segmented segmented-3" id="modeSelect">
+          <button type="button" data-mode="solo" class="active">Solo</button>
+          <button type="button" data-mode="local">Local</button>
+          <button type="button" data-mode="online">En ligne</button>
         </div>
+        <p id="localModeHint" class="mode-hint hidden">
+          Jouez à plusieurs sur le même écran en vous passant la souris ou l'appareil tour à tour.
+        </p>
+      </div>
 
+      <div id="offlineSetup">
         <div class="field">
           <span>NOMBRE DE JOUEURS</span>
           <div class="segmented" id="countSelect">
@@ -43,15 +47,49 @@
             <button type="button" data-count="4" class="active">4</button>
           </div>
         </div>
+
+        <div class="field">
+          <span>PSEUDOS</span>
+          <div id="playerInputs" class="player-inputs"></div>
+        </div>
       </div>
 
-      <div class="field">
-        <span>JOUEURS</span>
-        <div id="playerInputs" class="player-inputs"></div>
+      <div id="onlinePanel" class="online-panel hidden">
+        <div class="field compact-field">
+          <span>TON PSEUDO</span>
+          <input id="onlineNameInput" class="online-name-input" type="text" maxlength="14" value="Joueur 1" placeholder="Ton pseudo..." autocomplete="off" />
+        </div>
+
+        <div class="online-grid">
+          <div class="online-col">
+            <div class="online-col-head">
+              <span>TON SALON</span>
+              <span id="onlineCountBadge" class="online-count-badge">1/4</span>
+            </div>
+            <div class="room-code-row">
+              <div id="onlineRoomCode" class="room-code-big">----</div>
+              <button type="button" id="copyRoomLinkBtn" class="btn-secondary small">Copier le lien</button>
+            </div>
+            <div id="onlineStatus" class="online-status">Création du salon…</div>
+            <div id="onlinePlayersList" class="online-players"></div>
+          </div>
+
+          <div class="online-col">
+            <div class="online-col-head">
+              <span>REJOINDRE</span>
+            </div>
+            <div class="join-row">
+              <input id="joinCodeInput" class="join-code-input" type="text" maxlength="4" placeholder="CODE" autocomplete="off" />
+              <button type="button" id="joinRoomBtn" class="btn-secondary small">Rejoindre</button>
+            </div>
+            <div id="joinFeedback" class="online-feedback hidden"></div>
+            <button type="button" id="leaveRoomBtn" class="btn-ghost-sm hidden">Créer un nouveau salon</button>
+          </div>
+        </div>
       </div>
 
       <button type="button" id="startBtn" class="btn-primary">
-        <span>LANCER LA PARTIE</span>
+        <span id="startBtnLabel">LANCER LA PARTIE</span>
         <span>→</span>
       </button>
     </div>
@@ -280,6 +318,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=5"></script>
+  <script type="module" src="js/main.js?v=6"></script>
 </body>
 </html>

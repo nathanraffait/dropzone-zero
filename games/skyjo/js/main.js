@@ -1,5 +1,6 @@
 import { getCardTier } from './deck.js';
-import { SkyjoGame, PLAYER_PRESETS } from './game.js';
+import { SkyjoGame, PLAYER_PRESETS } from './game.js?v=2';
+import { RoomMultiplayer, sanitizeRoomCode } from './multiplayer.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 
@@ -9,7 +10,144 @@ let setupMode = 'solo';
 let setupCount = 4;
 let botTimer = null;
 
-// ===== SETUP UI =====
+// État multijoueur en ligne (PeerJS P2P)
+let isOnlineGame = false;
+let myPlayerId = 0;
+let peerToPlayerId = new Map();
+let hostDisconnectedMsg = '';
+
+// ===== SETUP UI & ONLINE LOBBY =====
+const PSEUDO_KEY = 'skyj_pseudo';
+const savedPseudo = (() => {
+  try { return localStorage.getItem(PSEUDO_KEY) || ''; } catch { return ''; }
+})();
+if (savedPseudo) $('onlineNameInput').value = savedPseudo;
+
+function getOnlinePseudo() {
+  return ($('onlineNameInput').value || '').trim().slice(0, 14) || 'Joueur 1';
+}
+
+function showJoinFeedback(text, isOk = false) {
+  const el = $('joinFeedback');
+  if (!el) return;
+  if (!text) {
+    el.classList.add('hidden');
+    el.textContent = '';
+    el.classList.remove('ok');
+    return;
+  }
+  el.textContent = text;
+  el.classList.toggle('ok', isOk);
+  el.classList.remove('hidden');
+}
+
+function updateStartButtonState(lobbyInfo = null) {
+  const btn = $('startBtn');
+  const label = $('startBtnLabel');
+  if (setupMode !== 'online') {
+    btn.disabled = false;
+    label.textContent = 'LANCER LA PARTIE';
+    return;
+  }
+  const role = lobbyInfo ? lobbyInfo.role : mp.role;
+  const count = lobbyInfo ? lobbyInfo.players.length : mp.lobbyPlayers.length;
+  if (role === 'host') {
+    btn.disabled = count < 2;
+    label.textContent = count >= 2 ? `LANCER LA PARTIE (${count}/4)` : `En attente de joueurs (${count}/4)…`;
+  } else if (role === 'client') {
+    btn.disabled = true;
+    label.textContent = "En attente de l'hôte…";
+  } else {
+    btn.disabled = true;
+    label.textContent = 'Connexion au salon…';
+  }
+}
+
+function renderLobbyUI(info) {
+  $('onlineRoomCode').textContent = info.roomCode || '----';
+  $('onlineCountBadge').textContent = `${info.players.length}/${info.maxPlayers || 4}`;
+  $('leaveRoomBtn').classList.toggle('hidden', info.role !== 'client');
+
+  const list = $('onlinePlayersList');
+  list.innerHTML = '';
+  info.players.forEach((p, idx) => {
+    const preset = PLAYER_PRESETS[idx % PLAYER_PRESETS.length];
+    const row = document.createElement('div');
+    row.className = 'online-player-row';
+    const isMe = p.id === mp.myPeerId;
+    row.innerHTML = `
+      <span class="pi-dot" style="background:${preset.color};width:20px;height:20px;font-size:11px;">${preset.icon}</span>
+      <span class="op-name">${p.name}${isMe ? ' (toi)' : ''}</span>
+      ${p.isHost ? '<span class="op-role">Hôte</span>' : ''}
+    `;
+    list.appendChild(row);
+  });
+
+  if (setupMode === 'online') updateStartButtonState(info);
+}
+
+function broadcastSkyjoState() {
+  if (!isOnlineGame || mp.role !== 'host') return;
+  mp.broadcastState((peerId) => {
+    const pid = peerToPlayerId.get(peerId) ?? -1;
+    return game.serializeForPlayer(pid);
+  });
+}
+
+const mp = new RoomMultiplayer({
+  onLobbyUpdate: (info) => renderLobbyUI(info),
+  onStatus: (msg) => { $('onlineStatus').textContent = msg; },
+  onError: (msg) => {
+    showJoinFeedback(msg, false);
+    $('onlineStatus').textContent = msg;
+  },
+  onStartMatch: ({ playerId, snapshot }) => {
+    clearTimeout(botTimer);
+    isOnlineGame = true;
+    hostDisconnectedMsg = '';
+    myPlayerId = Number(playerId) || 0;
+    $('setupOverlay').classList.add('hidden');
+    $('roundModal').classList.add('hidden');
+    $('endOverlay').classList.add('hidden');
+    $('gameLayout').classList.remove('hidden');
+    game.applySnapshot(snapshot);
+    renderAll();
+  },
+  onState: (snapshot) => {
+    if (!isOnlineGame || mp.role !== 'client') return;
+    game.applySnapshot(snapshot);
+    if (game.phase !== 'round_over') $('roundModal').classList.add('hidden');
+    if (game.phase !== 'game_over') $('endOverlay').classList.add('hidden');
+    renderAll();
+  },
+  onClientAction: (peerId, action) => {
+    if (!isOnlineGame || mp.role !== 'host' || !action) return;
+    handleRemoteClientAction(peerId, action);
+  },
+  onPeerLeftInGame: (peerId) => {
+    if (!isOnlineGame || mp.role !== 'host') return;
+    const pid = peerToPlayerId.get(peerId);
+    if (pid === undefined) return;
+    const p = game.players[pid];
+    if (!p) return;
+    p.isBot = true;
+    game.log({
+      icon: '🔌',
+      playerId: p.id,
+      kind: 'alert',
+      html: `<b>${p.name}</b> s'est déconnecté — repris par l'IA.`,
+    });
+    broadcastSkyjoState();
+    renderAll();
+    scheduleBotIfNeeded(700);
+  },
+  onHostDisconnected: (msg) => {
+    hostDisconnectedMsg = msg || 'Connexion avec l’hôte perdue.';
+    game.log({ icon: '🔌', playerId: null, kind: 'alert', html: hostDisconnectedMsg });
+    renderAll();
+  },
+});
+
 function renderPlayerInputs() {
   const wrap = $('playerInputs');
   wrap.innerHTML = '';
@@ -27,13 +165,30 @@ function renderPlayerInputs() {
   }
 }
 
-$('modeSelect').querySelectorAll('button').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    $('modeSelect').querySelectorAll('button').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    setupMode = btn.dataset.mode;
-    renderPlayerInputs();
+function setSetupMode(mode, autoCreateOnline = true) {
+  setupMode = mode;
+  $('modeSelect').querySelectorAll('button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.mode === mode);
   });
+  $('localModeHint').classList.toggle('hidden', mode !== 'local');
+  $('offlineSetup').classList.toggle('hidden', mode === 'online');
+  $('onlinePanel').classList.toggle('hidden', mode !== 'online');
+  showJoinFeedback('');
+
+  if (mode === 'online') {
+    updateStartButtonState();
+    if (autoCreateOnline && mp.role === 'offline') {
+      mp.createRoom({ name: getOnlinePseudo() });
+    }
+  } else {
+    mp.cleanup();
+    renderPlayerInputs();
+    updateStartButtonState();
+  }
+}
+
+$('modeSelect').querySelectorAll('button').forEach((btn) => {
+  btn.addEventListener('click', () => setSetupMode(btn.dataset.mode, true));
 });
 
 $('countSelect').querySelectorAll('button').forEach((btn) => {
@@ -45,8 +200,94 @@ $('countSelect').querySelectorAll('button').forEach((btn) => {
   });
 });
 
+$('onlineNameInput').addEventListener('input', () => {
+  const name = getOnlinePseudo();
+  try { localStorage.setItem(PSEUDO_KEY, name); } catch {}
+  mp.updateMyName(name);
+});
+
+$('copyRoomLinkBtn').addEventListener('click', async () => {
+  if (!mp.roomCode) return;
+  const url = `${window.location.origin}${window.location.pathname}?room=${mp.roomCode}`;
+  try {
+    await navigator.clipboard.writeText(url);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = url;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch {}
+    ta.remove();
+  }
+  const btn = $('copyRoomLinkBtn');
+  const prev = btn.textContent;
+  btn.textContent = 'Copié ✓';
+  setTimeout(() => { btn.textContent = prev; }, 1600);
+});
+
+$('joinCodeInput').addEventListener('input', (e) => {
+  e.target.value = sanitizeRoomCode(e.target.value);
+});
+
+async function attemptJoinRoom(rawCode) {
+  const code = sanitizeRoomCode(rawCode);
+  $('joinCodeInput').value = code;
+  if (code.length < 3) {
+    showJoinFeedback('Entre un code à 4 caractères.');
+    return;
+  }
+  showJoinFeedback(`Connexion à ${code}…`, true);
+  const ok = await mp.joinRoom({ code, name: getOnlinePseudo() });
+  if (ok) showJoinFeedback(`Salon ${code} rejoint !`, true);
+}
+
+$('joinRoomBtn').addEventListener('click', () => attemptJoinRoom($('joinCodeInput').value));
+$('joinCodeInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') attemptJoinRoom($('joinCodeInput').value);
+});
+$('leaveRoomBtn').addEventListener('click', () => {
+  showJoinFeedback('');
+  $('joinCodeInput').value = '';
+  mp.createRoom({ name: getOnlinePseudo() });
+});
+
 function startNewMatch() {
   clearTimeout(botTimer);
+  hostDisconnectedMsg = '';
+
+  if (setupMode === 'online' || isOnlineGame) {
+    if (mp.role !== 'host' || mp.lobbyPlayers.length < 2) return;
+    isOnlineGame = true;
+    myPlayerId = 0;
+    peerToPlayerId.clear();
+
+    const configs = mp.lobbyPlayers.slice(0, 4).map((lp, i) => {
+      const preset = PLAYER_PRESETS[i];
+      peerToPlayerId.set(lp.id, i);
+      return {
+        name: lp.name || preset.defaultName,
+        color: preset.color,
+        icon: preset.icon,
+        isBot: false,
+      };
+    });
+
+    $('setupOverlay').classList.add('hidden');
+    $('roundModal').classList.add('hidden');
+    $('endOverlay').classList.add('hidden');
+    $('gameLayout').classList.remove('hidden');
+
+    game.startMatch({ mode: 'online', playerConfigs: configs });
+    mp.broadcastStart((peerId) => {
+      const pid = peerToPlayerId.get(peerId) ?? 1;
+      return { playerId: pid, snapshot: game.serializeForPlayer(pid) };
+    });
+    renderAll();
+    return;
+  }
+
+  isOnlineGame = false;
+  myPlayerId = 0;
   const inputs = $('playerInputs').querySelectorAll('input');
   const configs = [];
   for (let i = 0; i < setupCount; i++) {
@@ -71,10 +312,20 @@ function startNewMatch() {
 
 function returnToSetup() {
   clearTimeout(botTimer);
+  hostDisconnectedMsg = '';
   $('roundModal').classList.add('hidden');
   $('endOverlay').classList.add('hidden');
   $('gameLayout').classList.add('hidden');
   $('setupOverlay').classList.remove('hidden');
+
+  if (isOnlineGame) {
+    isOnlineGame = false;
+    peerToPlayerId.clear();
+    mp.setMatchStarted(false);
+    mp.cleanup();
+    if (setupMode === 'online') mp.createRoom({ name: getOnlinePseudo() });
+    updateStartButtonState();
+  }
 }
 
 $('startBtn').addEventListener('click', startNewMatch);
@@ -83,29 +334,67 @@ $('menuBtn').addEventListener('click', returnToSetup);
 $('endMenuBtn').addEventListener('click', returnToSetup);
 
 $('nextRoundBtn').addEventListener('click', () => {
+  if (isOnlineGame && mp.role === 'client') return;
   $('roundModal').classList.add('hidden');
   game.startRound();
+  broadcastSkyjoState();
   renderAll();
   scheduleBotIfNeeded();
 });
 
+function isMyTurnNow() {
+  const cur = game.currentPlayer;
+  if (!cur || cur.isBot) return false;
+  if (isOnlineGame) return cur.id === myPlayerId;
+  return true;
+}
+
+function handleRemoteClientAction(peerId, action) {
+  const senderId = peerToPlayerId.get(peerId);
+  if (senderId === undefined) return;
+  const cur = game.currentPlayer;
+  if (!cur || cur.id !== senderId) return;
+
+  let changed = false;
+  if (action.type === 'flip_initial') {
+    changed = game.flipInitialCard(senderId, action.slotIndex);
+  } else if (action.type === 'draw_deck') {
+    changed = game.drawFromDeck();
+  } else if (action.type === 'take_discard') {
+    changed = game.takeFromDiscard();
+  } else if (action.type === 'swap_slot') {
+    changed = game.swapDrawnWithSlot(action.slotIndex);
+  } else if (action.type === 'discard_drawn') {
+    changed = game.discardDrawnCard();
+  } else if (action.type === 'flip_hidden') {
+    changed = game.flipHiddenSlot(action.slotIndex);
+  }
+
+  if (changed) {
+    broadcastSkyjoState();
+    renderAll();
+    scheduleBotIfNeeded();
+  }
+}
+
 // ===== CENTER PILE ACTIONS =====
 $('deckBtn').addEventListener('click', () => {
-  const cur = game.currentPlayer;
-  if (!cur || cur.isBot || game.phase !== 'choose_source') return;
-  if (game.drawFromDeck()) renderAll();
+  if (!isMyTurnNow() || game.phase !== 'choose_source') return;
+  if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'draw_deck' }); return; }
+  if (game.drawFromDeck()) { broadcastSkyjoState(); renderAll(); }
 });
 
 $('discardBtn').addEventListener('click', () => {
-  const cur = game.currentPlayer;
-  if (!cur || cur.isBot || game.phase !== 'choose_source') return;
-  if (game.takeFromDiscard()) renderAll();
+  if (!isMyTurnNow() || game.phase !== 'choose_source') return;
+  if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'take_discard' }); return; }
+  if (game.takeFromDiscard()) { broadcastSkyjoState(); renderAll(); }
 });
 
 $('discardDrawnBtn').addEventListener('click', () => {
-  const cur = game.currentPlayer;
-  if (!cur || cur.isBot || game.phase !== 'drawn_decision') return;
+  if (!isMyTurnNow() || game.phase !== 'drawn_decision') return;
+  if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'discard_drawn' }); return; }
   if (game.discardDrawnCard()) {
+    broadcastSkyjoState();
     renderAll();
     scheduleBotIfNeeded();
   }
@@ -122,9 +411,11 @@ function applyCardFaceStyle(el, value) {
 function getTurnPromptText() {
   const cur = game.currentPlayer;
   if (!cur) return '';
+  if (hostDisconnectedMsg) return hostDisconnectedMsg;
   if (game.phase === 'round_over') return `Manche ${game.roundNumber} terminée !`;
   if (game.phase === 'game_over') return 'Partie terminée !';
   if (cur.isBot) return `${cur.name} (IA) réfléchit…`;
+  if (isOnlineGame && cur.id !== myPlayerId) return `En attente de ${cur.name}…`;
 
   if (game.phase === 'initial_flip') {
     const left = 2 - cur.initialFlips;
@@ -134,10 +425,10 @@ function getTurnPromptText() {
     return `${cur.name} : clique sur la Pioche ou la Défausse`;
   }
   if (game.phase === 'must_swap_discard') {
-    return `${cur.name} : échange la carte (${game.drawnCard.value}) avec une case de ta grille`;
+    return `${cur.name} : échange la carte (${game.drawnCard?.value ?? '?'}) avec une case de ta grille`;
   }
   if (game.phase === 'drawn_decision') {
-    return `${cur.name} : échange (${game.drawnCard.value}) dans ta grille ou défausse-la`;
+    return `${cur.name} : échange (${game.drawnCard?.value ?? '?'}) dans ta grille ou défausse-la`;
   }
   if (game.phase === 'must_flip_hidden') {
     return `${cur.name} : retourne obligatoirement une carte cachée`;
@@ -152,8 +443,7 @@ function renderStatusBar() {
 }
 
 function renderCenterTable() {
-  const cur = game.currentPlayer;
-  const canChoose = !!(cur && !cur.isBot && game.phase === 'choose_source');
+  const canChoose = isMyTurnNow() && game.phase === 'choose_source';
 
   const deckBtn = $('deckBtn');
   deckBtn.disabled = !canChoose;
@@ -177,23 +467,27 @@ function renderCenterTable() {
   const discardDrawnBtn = $('discardDrawnBtn');
   if (game.drawnCard) {
     holdingSlot.classList.remove('empty');
-    holdingSlot.innerHTML = `<div class="holding-card" id="heldCard">${game.drawnCard.value}</div>`;
-    applyCardFaceStyle($('heldCard'), game.drawnCard.value);
+    if (game.drawnCard.hidden || game.drawnCard.value === null) {
+      holdingSlot.innerHTML = `<div class="holding-card deck-back">?</div>`;
+    } else {
+      holdingSlot.innerHTML = `<div class="holding-card" id="heldCard">${game.drawnCard.value}</div>`;
+      applyCardFaceStyle($('heldCard'), game.drawnCard.value);
+    }
   } else {
     holdingSlot.classList.add('empty');
     holdingSlot.innerHTML = `<span class="holding-hint">${game.phase === 'must_flip_hidden' ? 'Retourne une carte cachée' : 'Pioche ou prends la défausse'}</span>`;
   }
 
-  const showDiscardBtn = !!(cur && !cur.isBot && game.phase === 'drawn_decision');
+  const showDiscardBtn = isMyTurnNow() && game.phase === 'drawn_decision';
   discardDrawnBtn.classList.toggle('hidden', !showDiscardBtn);
 }
 
 function renderOpponents() {
   const cur = game.currentPlayer;
-  // In Solo mode, always display bots on top and human on main grid.
-  // In Local mode, display everyone except the current active player.
-  const mainPlayer = game.mode === 'solo' ? game.players[0] : (cur || game.players[0]);
-  const opps = game.players.filter((p) => p.id !== mainPlayer.id);
+  const mainPlayer = isOnlineGame
+    ? game.players[myPlayerId]
+    : (game.mode === 'solo' ? game.players[0] : (cur || game.players[0]));
+  const opps = game.players.filter((p) => !mainPlayer || p.id !== mainPlayer.id);
   const row = $('opponentsRow');
   row.innerHTML = '';
 
@@ -203,7 +497,7 @@ function renderOpponents() {
     const gridHTML = p.grid
       .map((c) => {
         if (c.cleared) return `<div class="mini-card cleared"></div>`;
-        if (!c.revealed) return `<div class="mini-card back">?</div>`;
+        if (!c.revealed || c.value === null) return `<div class="mini-card back">?</div>`;
         const t = getCardTier(c.value);
         return `<div class="mini-card" style="background:${t.bg};border-color:${t.border};color:${t.text}">${c.value}</div>`;
       })
@@ -221,10 +515,14 @@ function renderOpponents() {
 
 function renderActiveBoard() {
   const cur = game.currentPlayer;
-  const mainPlayer = game.mode === 'solo' ? game.players[0] : (cur || game.players[0]);
+  const mainPlayer = isOnlineGame
+    ? game.players[myPlayerId]
+    : (game.mode === 'solo' ? game.players[0] : (cur || game.players[0]));
   if (!mainPlayer) return;
 
-  const isHumansTurn = !!(cur && !cur.isBot && cur.id === mainPlayer.id);
+  const isHumansTurn = isOnlineGame
+    ? !!(cur && !cur.isBot && cur.id === myPlayerId && cur.id === mainPlayer.id)
+    : !!(cur && !cur.isBot && cur.id === mainPlayer.id);
   $('activePlayerTitle').innerHTML = `<span>${mainPlayer.icon}</span><span>${mainPlayer.name}</span>`;
   $('activeVisibleScore').textContent = `Visible : ${game.getVisibleScore(mainPlayer.id)}`;
 
@@ -243,27 +541,34 @@ function renderActiveBoard() {
     btn.className = `sky-card ${c.revealed ? 'revealed' : ''} ${c.cleared ? 'cleared' : ''} ${selectable ? 'selectable' : ''}`;
     btn.disabled = !selectable;
 
-    const tier = getCardTier(c.value);
+    const hasVal = c.revealed && c.value !== null && c.value !== undefined;
+    const tier = getCardTier(hasVal ? c.value : 0);
     btn.innerHTML = `
       <div class="card-inner">
         <div class="card-face card-back">?</div>
-        <div class="card-face card-front" style="background:${tier.bg};border-color:${tier.border};color:${tier.text}">${c.value}</div>
+        <div class="card-face card-front" style="background:${tier.bg};border-color:${tier.border};color:${tier.text}">${hasVal ? c.value : ''}</div>
       </div>
     `;
 
     btn.addEventListener('click', () => {
       if (canInitFlip) {
+        if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'flip_initial', slotIndex: idx }); return; }
         if (game.flipInitialCard(mainPlayer.id, idx)) {
+          broadcastSkyjoState();
           renderAll();
           scheduleBotIfNeeded();
         }
       } else if (canSwap) {
+        if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'swap_slot', slotIndex: idx }); return; }
         if (game.swapDrawnWithSlot(idx)) {
+          broadcastSkyjoState();
           renderAll();
           scheduleBotIfNeeded();
         }
       } else if (canFlipHidden) {
+        if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'flip_hidden', slotIndex: idx }); return; }
         if (game.flipHiddenSlot(idx)) {
+          broadcastSkyjoState();
           renderAll();
           scheduleBotIfNeeded();
         }
@@ -326,6 +631,14 @@ function checkModals() {
         </div>`
       )
       .join('');
+    const nextBtn = $('nextRoundBtn');
+    if (isOnlineGame && mp.role === 'client') {
+      nextBtn.disabled = true;
+      nextBtn.textContent = "En attente de l'hôte…";
+    } else {
+      nextBtn.disabled = false;
+      nextBtn.textContent = 'Manche suivante →';
+    }
     $('roundModal').classList.remove('hidden');
   }
 
@@ -344,6 +657,14 @@ function checkModals() {
         </div>`
       )
       .join('');
+    const replayBtn = $('replayBtn');
+    if (isOnlineGame && mp.role === 'client') {
+      replayBtn.disabled = true;
+      replayBtn.textContent = "En attente de l'hôte…";
+    } else {
+      replayBtn.disabled = false;
+      replayBtn.textContent = 'REJOUER';
+    }
     $('endOverlay').classList.remove('hidden');
   }
 }
@@ -362,6 +683,7 @@ function renderAll() {
 function scheduleBotIfNeeded(delay = 600) {
   clearTimeout(botTimer);
   if (game.phase === 'round_over' || game.phase === 'game_over' || game.phase === 'setup') return;
+  if (isOnlineGame && mp.role !== 'host') return;
   const cur = game.currentPlayer;
   if (!cur || !cur.isBot) return;
 
@@ -370,6 +692,7 @@ function scheduleBotIfNeeded(delay = 600) {
       const picks = game.botPickInitialSlots(cur);
       if (picks.length > 0) {
         game.flipInitialCard(cur.id, picks[0]);
+        broadcastSkyjoState();
         renderAll();
         scheduleBotIfNeeded(350);
       }
@@ -380,6 +703,7 @@ function scheduleBotIfNeeded(delay = 600) {
       const src = game.botChooseSource(cur);
       if (src === 'discard') game.takeFromDiscard();
       else game.drawFromDeck();
+      broadcastSkyjoState();
       renderAll();
       scheduleBotIfNeeded(580);
       return;
@@ -388,6 +712,7 @@ function scheduleBotIfNeeded(delay = 600) {
     if (game.phase === 'must_swap_discard') {
       const { slot } = game._bestSwapForCard(cur, game.drawnCard.value);
       game.swapDrawnWithSlot(slot >= 0 ? slot : 0);
+      broadcastSkyjoState();
       renderAll();
       scheduleBotIfNeeded(650);
       return;
@@ -400,6 +725,7 @@ function scheduleBotIfNeeded(delay = 600) {
       } else {
         game.discardDrawnCard();
       }
+      broadcastSkyjoState();
       renderAll();
       scheduleBotIfNeeded(580);
       return;
@@ -408,6 +734,7 @@ function scheduleBotIfNeeded(delay = 600) {
     if (game.phase === 'must_flip_hidden') {
       const slot = game.botPickFlipSlot(cur);
       if (slot >= 0) game.flipHiddenSlot(slot);
+      broadcastSkyjoState();
       renderAll();
       scheduleBotIfNeeded(650);
     }
@@ -517,3 +844,10 @@ window.addEventListener('keydown', (e) => {
 
 // Init
 renderPlayerInputs();
+
+const urlRoom = sanitizeRoomCode(new URLSearchParams(window.location.search).get('room'));
+if (urlRoom.length >= 3) {
+  setSetupMode('online', false);
+  $('joinCodeInput').value = urlRoom;
+  attemptJoinRoom(urlRoom);
+}

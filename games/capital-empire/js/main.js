@@ -1,5 +1,6 @@
 import { TILES, COUNTRIES, PLAYER_PRESETS } from './board.js';
-import { CapitalEmpireGame, isOwnableTile } from './game.js?v=3';
+import { CapitalEmpireGame, isOwnableTile } from './game.js?v=4';
+import { RoomMultiplayer, sanitizeRoomCode } from './multiplayer.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 
@@ -14,6 +15,15 @@ let matchGen = 0;
 let botTimer = null;
 let cardAutoCloseTimer = null;
 let diceDoubleTimer = null;
+
+// État multijoueur en ligne (PeerJS P2P)
+let isOnlineGame = false;
+let myPlayerId = 0;
+let peerToPlayerId = new Map();
+let playerIdToPeer = new Map();
+let pendingOnlineOffer = null;
+let remoteRollPromise = null;
+let hostDisconnectedMsg = '';
 
 // États visuels / animations
 const visualPositions = new Map();
@@ -231,7 +241,219 @@ let tradeState = {
 };
 let pendingHumanOffer = null;
 
-// ===== SETUP SCREEN =====
+// ===== SETUP SCREEN & ONLINE LOBBY =====
+const PSEUDO_KEY = 'mnpl_pseudo';
+const savedPseudo = (() => {
+  try { return localStorage.getItem(PSEUDO_KEY) || ''; } catch { return ''; }
+})();
+if (savedPseudo) $('onlineNameInput').value = savedPseudo;
+
+function getOnlinePseudo() {
+  return ($('onlineNameInput').value || '').trim().slice(0, 14) || 'Joueur 1';
+}
+
+function showJoinFeedback(text, isOk = false) {
+  const el = $('joinFeedback');
+  if (!el) return;
+  if (!text) {
+    el.classList.add('hidden');
+    el.textContent = '';
+    el.classList.remove('ok');
+    return;
+  }
+  el.textContent = text;
+  el.classList.toggle('ok', isOk);
+  el.classList.remove('hidden');
+}
+
+function canControlPlayer(p) {
+  if (!p || p.isBot || p.bankrupt) return false;
+  if (isOnlineGame) return p.id === myPlayerId;
+  return true;
+}
+
+function updateStartButtonState(lobbyInfo = null) {
+  const btn = $('startBtn');
+  const label = $('startBtnLabel');
+  if (setupMode !== 'online') {
+    btn.disabled = false;
+    label.textContent = 'LANCER LA PARTIE';
+    return;
+  }
+  const role = lobbyInfo ? lobbyInfo.role : mp.role;
+  const count = lobbyInfo ? lobbyInfo.players.length : mp.lobbyPlayers.length;
+  if (role === 'host') {
+    btn.disabled = count < 2;
+    label.textContent = count >= 2 ? `LANCER LA PARTIE (${count}/4)` : `En attente de joueurs (${count}/4)…`;
+  } else if (role === 'client') {
+    btn.disabled = true;
+    label.textContent = "En attente de l'hôte…";
+  } else {
+    btn.disabled = true;
+    label.textContent = 'Connexion au salon…';
+  }
+}
+
+function renderLobbyUI(info) {
+  $('onlineRoomCode').textContent = info.roomCode || '----';
+  $('onlineCountBadge').textContent = `${info.players.length}/${info.maxPlayers || 4}`;
+  $('leaveRoomBtn').classList.toggle('hidden', info.role !== 'client');
+
+  const list = $('onlinePlayersList');
+  list.innerHTML = '';
+  info.players.forEach((p, idx) => {
+    const preset = PLAYER_PRESETS[idx % PLAYER_PRESETS.length];
+    const row = document.createElement('div');
+    row.className = 'online-player-row';
+    const isMe = p.id === mp.myPeerId;
+    row.innerHTML = `
+      <span class="pi-dot" style="background:${preset.color};width:20px;height:20px;font-size:11px;">${preset.icon}</span>
+      <span class="op-name">${p.name}${isMe ? ' (toi)' : ''}</span>
+      ${p.isHost ? '<span class="op-role">Hôte</span>' : ''}
+    `;
+    list.appendChild(row);
+  });
+
+  if (setupMode === 'online') updateStartButtonState(info);
+}
+
+function broadcastGameState(fx = null) {
+  if (!isOnlineGame || mp.role !== 'host') return;
+  mp.broadcastState(game.serializeState(), fx);
+}
+
+const mp = new RoomMultiplayer({
+  onLobbyUpdate: (info) => renderLobbyUI(info),
+  onStatus: (msg) => {
+    $('onlineStatus').textContent = msg;
+  },
+  onError: (msg) => {
+    showJoinFeedback(msg, false);
+    $('onlineStatus').textContent = msg;
+  },
+  onStartMatch: ({ playerId, snapshot }) => {
+    cancelAllAnimations();
+    isOnlineGame = true;
+    hostDisconnectedMsg = '';
+    myPlayerId = Number(playerId) || 0;
+    pendingOnlineOffer = null;
+    pendingHumanOffer = null;
+    remoteRollPromise = null;
+    $('cardModal').classList.add('hidden');
+    $('endOverlay').classList.add('hidden');
+    $('tradeModal').classList.add('hidden');
+    $('tradeConfirmModal').classList.add('hidden');
+    $('setupOverlay').classList.add('hidden');
+    $('gameLayout').classList.remove('hidden');
+
+    game.applySnapshot(snapshot);
+    visualPositions.clear();
+    lastKnownMoney.clear();
+    displayedMoney.clear();
+    for (const p of game.players) visualPositions.set(p.id, p.position);
+    selectedTileIdx = 1;
+    landedTileIdx = null;
+    buildPlayersListDOM();
+    syncAllMoneyCounters(true);
+    renderAll();
+  },
+  onState: (snapshot, fx) => {
+    if (!isOnlineGame || mp.role !== 'client') return;
+    game.applySnapshot(snapshot);
+    if (!isAnimating) {
+      for (const p of game.players) visualPositions.set(p.id, p.position);
+    }
+    if (fx) {
+      if (Array.isArray(fx.flashTiles)) {
+        for (const f of fx.flashTiles) flashTilePurchase(f.tileIndex, f.color);
+      }
+      if (Array.isArray(fx.bldgPops)) {
+        for (const idx of fx.bldgPops) popTileBuilding(idx);
+      }
+      if (typeof fx.landedTileIdx === 'number') {
+        landedTileIdx = fx.landedTileIdx;
+        selectedTileIdx = fx.landedTileIdx;
+      }
+    }
+    renderAll();
+  },
+  onEvent: (evt) => {
+    if (!isOnlineGame || mp.role !== 'client' || !evt) return;
+    if (evt.type === 'roll_anim' && evt.roll) {
+      const gen = matchGen;
+      isAnimating = true;
+      remoteRollPromise = runDiceAndStepsAnimation(evt.roll, gen);
+      return;
+    }
+    if (evt.type === 'roll_done') {
+      const gen = matchGen;
+      (async () => {
+        if (remoteRollPromise) {
+          await remoteRollPromise;
+          remoteRollPromise = null;
+        }
+        if (gen !== matchGen) return;
+        const player = game.players[evt.playerId];
+        if (evt.card) {
+          game.lastCard = evt.card;
+          maybeShowCardModal(false);
+        }
+        if (evt.secondaryMove && player) {
+          await animateSecondaryMove(player, evt.secondaryMove, gen, !!evt.card);
+          if (gen !== matchGen) return;
+        }
+        game.applySnapshot(evt.snapshot);
+        for (const p of game.players) visualPositions.set(p.id, p.position);
+        landedTileIdx = typeof evt.landedTileIdx === 'number' ? evt.landedTileIdx : landedTileIdx;
+        if (landedTileIdx !== null) selectedTileIdx = landedTileIdx;
+        isAnimating = false;
+        renderAll();
+      })();
+      return;
+    }
+    if (evt.type === 'trade_offer' && evt.offer && evt.offer.toId === myPlayerId) {
+      pendingHumanOffer = evt.offer;
+      showTradeConfirmModal(evt.offer);
+      return;
+    }
+    if (evt.type === 'trade_feedback') {
+      $('tradeFeedback').textContent = evt.reason || 'Offre refusée.';
+      $('tradeFeedback').classList.remove('hidden');
+      return;
+    }
+    if (evt.type === 'trade_closed') {
+      $('tradeModal').classList.add('hidden');
+    }
+  },
+  onClientAction: (peerId, action) => {
+    if (!isOnlineGame || mp.role !== 'host' || !action) return;
+    handleRemoteClientAction(peerId, action);
+  },
+  onPeerLeftInGame: (peerId) => {
+    if (!isOnlineGame || mp.role !== 'host') return;
+    const pid = peerToPlayerId.get(peerId);
+    if (pid === undefined) return;
+    const p = game.players[pid];
+    if (!p || p.bankrupt) return;
+    p.isBot = true;
+    game.log({
+      kind: 'alert',
+      icon: '🔌',
+      playerId: p.id,
+      html: `<b>${p.name}</b> s'est déconnecté — repris par l'IA.`,
+    });
+    broadcastGameState();
+    renderAll();
+    scheduleBotIfNeeded(700);
+  },
+  onHostDisconnected: (msg) => {
+    hostDisconnectedMsg = msg || 'Connexion avec l’hôte perdue.';
+    isAnimating = false;
+    game.log({ kind: 'alert', icon: '🔌', playerId: null, html: hostDisconnectedMsg });
+    renderAll();
+  },
+});
+
 function renderPlayerInputs() {
   const wrap = $('playerInputs');
   wrap.innerHTML = '';
@@ -249,13 +471,30 @@ function renderPlayerInputs() {
   }
 }
 
-$('modeSelect').querySelectorAll('button').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    $('modeSelect').querySelectorAll('button').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    setupMode = btn.dataset.mode;
-    renderPlayerInputs();
+function setSetupMode(mode, autoCreateOnline = true) {
+  setupMode = mode;
+  $('modeSelect').querySelectorAll('button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.mode === mode);
   });
+  $('localModeHint').classList.toggle('hidden', mode !== 'local');
+  $('offlineSetup').classList.toggle('hidden', mode === 'online');
+  $('onlinePanel').classList.toggle('hidden', mode !== 'online');
+  showJoinFeedback('');
+
+  if (mode === 'online') {
+    updateStartButtonState();
+    if (autoCreateOnline && mp.role === 'offline') {
+      mp.createRoom({ name: getOnlinePseudo() });
+    }
+  } else {
+    mp.cleanup();
+    renderPlayerInputs();
+    updateStartButtonState();
+  }
+}
+
+$('modeSelect').querySelectorAll('button').forEach((btn) => {
+  btn.addEventListener('click', () => setSetupMode(btn.dataset.mode, true));
 });
 
 $('countSelect').querySelectorAll('button').forEach((btn) => {
@@ -267,11 +506,109 @@ $('countSelect').querySelectorAll('button').forEach((btn) => {
   });
 });
 
+$('onlineNameInput').addEventListener('input', () => {
+  const name = getOnlinePseudo();
+  try { localStorage.setItem(PSEUDO_KEY, name); } catch {}
+  mp.updateMyName(name);
+});
+
+$('copyRoomLinkBtn').addEventListener('click', async () => {
+  if (!mp.roomCode) return;
+  const url = `${window.location.origin}${window.location.pathname}?room=${mp.roomCode}`;
+  try {
+    await navigator.clipboard.writeText(url);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = url;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch {}
+    ta.remove();
+  }
+  const btn = $('copyRoomLinkBtn');
+  const prev = btn.textContent;
+  btn.textContent = 'Copié ✓';
+  setTimeout(() => { btn.textContent = prev; }, 1600);
+});
+
+$('joinCodeInput').addEventListener('input', (e) => {
+  e.target.value = sanitizeRoomCode(e.target.value);
+});
+
+async function attemptJoinRoom(rawCode) {
+  const code = sanitizeRoomCode(rawCode);
+  $('joinCodeInput').value = code;
+  if (code.length < 3) {
+    showJoinFeedback('Entre un code à 4 caractères.');
+    return;
+  }
+  showJoinFeedback(`Connexion à ${code}…`, true);
+  const ok = await mp.joinRoom({ code, name: getOnlinePseudo() });
+  if (ok) showJoinFeedback(`Salon ${code} rejoint !`, true);
+}
+
+$('joinRoomBtn').addEventListener('click', () => attemptJoinRoom($('joinCodeInput').value));
+$('joinCodeInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') attemptJoinRoom($('joinCodeInput').value);
+});
+$('leaveRoomBtn').addEventListener('click', () => {
+  showJoinFeedback('');
+  $('joinCodeInput').value = '';
+  mp.createRoom({ name: getOnlinePseudo() });
+});
+
 function startNewMatch() {
   cancelAllAnimations();
+  hostDisconnectedMsg = '';
+  pendingOnlineOffer = null;
+  pendingHumanOffer = null;
+  remoteRollPromise = null;
   $('cardModal').classList.add('hidden');
   $('endOverlay').classList.add('hidden');
+  $('tradeModal').classList.add('hidden');
+  $('tradeConfirmModal').classList.add('hidden');
 
+  if (setupMode === 'online' || isOnlineGame) {
+    if (mp.role !== 'host' || mp.lobbyPlayers.length < 2) return;
+    isOnlineGame = true;
+    myPlayerId = 0;
+    peerToPlayerId.clear();
+    playerIdToPeer.clear();
+
+    const configs = mp.lobbyPlayers.slice(0, 4).map((lp, i) => {
+      const preset = PLAYER_PRESETS[i];
+      peerToPlayerId.set(lp.id, i);
+      playerIdToPeer.set(i, lp.id);
+      return {
+        name: lp.name || preset.defaultName,
+        color: preset.color,
+        icon: preset.icon,
+        isBot: false,
+      };
+    });
+
+    game.startGame({ playerConfigs: configs });
+    visualPositions.clear();
+    lastKnownMoney.clear();
+    displayedMoney.clear();
+    for (const p of game.players) visualPositions.set(p.id, p.position);
+    selectedTileIdx = 1;
+    landedTileIdx = null;
+    buildPlayersListDOM();
+    syncAllMoneyCounters(true);
+    $('setupOverlay').classList.add('hidden');
+    $('gameLayout').classList.remove('hidden');
+
+    mp.broadcastStart((peerId) => ({
+      playerId: peerToPlayerId.get(peerId) ?? 1,
+      snapshot: game.serializeState(),
+    }));
+    renderAll();
+    return;
+  }
+
+  isOnlineGame = false;
+  myPlayerId = 0;
   const inputs = $('playerInputs').querySelectorAll('input');
   const configs = [];
   for (let i = 0; i < setupCount; i++) {
@@ -307,10 +644,28 @@ $('replayBtn').addEventListener('click', startNewMatch);
 
 function returnToSetup() {
   cancelAllAnimations();
+  hostDisconnectedMsg = '';
+  pendingOnlineOffer = null;
+  pendingHumanOffer = null;
+  remoteRollPromise = null;
   $('cardModal').classList.add('hidden');
   $('endOverlay').classList.add('hidden');
+  $('tradeModal').classList.add('hidden');
+  $('tradeConfirmModal').classList.add('hidden');
   $('gameLayout').classList.add('hidden');
   $('setupOverlay').classList.remove('hidden');
+
+  if (isOnlineGame) {
+    isOnlineGame = false;
+    peerToPlayerId.clear();
+    playerIdToPeer.clear();
+    mp.setMatchStarted(false);
+    mp.cleanup();
+    if (setupMode === 'online') {
+      mp.createRoom({ name: getOnlinePseudo() });
+    }
+    updateStartButtonState();
+  }
 }
 $('menuResetBtn').addEventListener('click', returnToSetup);
 $('endMenuBtn').addEventListener('click', returnToSetup);
@@ -448,10 +803,11 @@ function renderCenterConsole() {
   if (cur) {
     const customsNote = cur.inCustoms ? ' · 🛂 En Douane' : '';
     const botNote = cur.isBot ? ' (IA)' : '';
+    const discNote = hostDisconnectedMsg ? ` · ${hostDisconnectedMsg}` : '';
     const shownMoney = displayedMoney.has(cur.id) ? displayedMoney.get(cur.id) : cur.money;
     $('activePlayerBanner').innerHTML = `
       <span class="pawn active-pawn" style="background:${cur.color};width:20px;height:20px;font-size:11px;">${cur.icon}</span>
-      <span>${cur.name}${botNote} — <strong id="activeBannerMoney" style="color:#fde68a">${shownMoney} M</strong>${customsNote}</span>
+      <span>${cur.name}${botNote} — <strong id="activeBannerMoney" style="color:#fde68a">${shownMoney} M</strong>${customsNote}${discNote}</span>
     `;
   }
 
@@ -475,6 +831,8 @@ function renderCenterConsole() {
 
   if (cur && cur.isBot) {
     actions.innerHTML = `<span class="muted-xs">${cur.name} réfléchit…</span>`;
+  } else if (cur && isOnlineGame && !canControlPlayer(cur)) {
+    actions.innerHTML = `<span class="muted-xs">En attente de ${cur.name}…</span>`;
   } else if (game.phase === 'moving') {
     const movingBtn = makeBtn('🎲 Déplacement…', 'btn-primary', () => {});
     movingBtn.disabled = true;
@@ -485,13 +843,15 @@ function renderCenterConsole() {
     actions.appendChild(rollBtn);
     if (cur.inCustoms) {
       const payBtn = makeBtn('Payer 50 M', 'btn-secondary', () => {
-        if (game.payCustomsFine()) renderAll();
+        if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'pay_customs' }); return; }
+        if (game.payCustomsFine()) { broadcastGameState(); renderAll(); }
       });
       payBtn.disabled = cur.money < 50 || isAnimating;
       actions.appendChild(payBtn);
       if (cur.customsPasses > 0) {
         const passBtn = makeBtn('Laissez-passer', 'btn-secondary', () => {
-          if (game.useCustomsPass()) renderAll();
+          if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'use_customs_pass' }); return; }
+          if (game.useCustomsPass()) { broadcastGameState(); renderAll(); }
         });
         passBtn.disabled = isAnimating;
         actions.appendChild(passBtn);
@@ -500,33 +860,42 @@ function renderCenterConsole() {
   } else if (game.phase === 'await_buy') {
     const tile = TILES[cur.position];
     const buyBtn = makeBtn(`Acheter (${tile.price} M)`, 'btn-primary', () => {
+      if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'buy' }); return; }
       if (game.buyCurrentTile()) {
         selectedTileIdx = tile.index;
         flashTilePurchase(tile.index, cur.color);
+        broadcastGameState({ flashTiles: [{ tileIndex: tile.index, color: cur.color }], landedTileIdx: tile.index });
         renderAll();
       }
     });
     buyBtn.disabled = cur.money < tile.price;
     actions.appendChild(buyBtn);
     actions.appendChild(makeBtn('Passer', 'btn-secondary', () => {
+      if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'decline_buy' }); return; }
       game.declineBuy();
+      broadcastGameState();
       renderAll();
     }));
   } else if (game.phase === 'debt') {
     const settleBtn = makeBtn(`Payer ${game.pendingDebt.amount} M`, 'btn-primary', () => {
-      if (game.settleDebt()) renderAll();
+      if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'settle_debt' }); return; }
+      if (game.settleDebt()) { broadcastGameState(); renderAll(); }
     });
     settleBtn.disabled = cur.money < game.pendingDebt.amount;
     actions.appendChild(settleBtn);
     actions.appendChild(makeBtn('Déclarer faillite', 'btn-danger', () => {
+      if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'bankrupt' }); return; }
       game.declareBankruptcy();
+      broadcastGameState();
       renderAll();
       scheduleBotIfNeeded();
     }));
   } else if (game.phase === 'await_end') {
     const label = game.lastRolledDouble && !cur.inCustoms ? '🎲 Relancer (Double !)' : 'Fin du tour →';
     actions.appendChild(makeBtn(label, 'btn-primary', () => {
+      if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'end_turn' }); return; }
       game.endTurn();
+      broadcastGameState();
       renderAll();
       scheduleBotIfNeeded();
     }));
@@ -576,9 +945,10 @@ function renderSidePanel() {
   }
   syncAllMoneyCounters(false);
 
-  // Mes biens (du joueur courant si humain)
+  // Mes biens (du joueur local en ligne, sinon du joueur courant)
+  const ownedOwner = isOnlineGame ? game.players[myPlayerId] : cur;
   const ownedWrap = $('ownedChips');
-  const owned = cur ? game.getOwnedTiles(cur.id) : [];
+  const owned = ownedOwner ? game.getOwnedTiles(ownedOwner.id) : [];
   $('ownedCount').textContent = String(owned.length);
   ownedWrap.innerHTML = '';
   if (owned.length === 0) {
@@ -605,7 +975,7 @@ function renderSidePanel() {
   const tradeBtn = $('openTradeBtn');
   if (tradeBtn) {
     const others = game.getActivePlayers().filter((p) => cur && p.id !== cur.id);
-    tradeBtn.disabled = isAnimating || !cur || cur.isBot || game.phase === 'game_over' || others.length === 0;
+    tradeBtn.disabled = isAnimating || !canControlPlayer(cur) || game.phase === 'game_over' || others.length === 0;
   }
 
   renderInspector();
@@ -667,11 +1037,13 @@ function renderInspector() {
   // Actions pour le joueur courant humain propriétaire
   const cur = game.currentPlayer;
   const deedActions = $('deedActions');
-  if (cur && !cur.isBot && prop.ownerId === cur.id && game.phase !== 'game_over') {
+  if (canControlPlayer(cur) && prop.ownerId === cur.id && game.phase !== 'game_over') {
     if (tile.type === 'city') {
       const bBtn = makeBtn(`+ Bâtir (${tile.buildCost} M)`, 'btn-secondary', () => {
+        if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'build', tileIndex: tile.index }); return; }
         if (game.buildOnTile(cur.id, tile.index)) {
           popTileBuilding(tile.index);
+          broadcastGameState({ bldgPops: [tile.index] });
           renderAll();
         }
       });
@@ -679,7 +1051,8 @@ function renderInspector() {
       deedActions.appendChild(bBtn);
 
       const sBtn = makeBtn(`− Vendre (+${Math.floor(tile.buildCost * 0.5)} M)`, 'btn-secondary', () => {
-        if (game.sellBuilding(cur.id, tile.index)) renderAll();
+        if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'sell_bldg', tileIndex: tile.index }); return; }
+        if (game.sellBuilding(cur.id, tile.index)) { broadcastGameState(); renderAll(); }
       });
       sBtn.disabled = !game.canSellBuilding(cur.id, tile.index);
       deedActions.appendChild(sBtn);
@@ -689,7 +1062,8 @@ function renderInspector() {
       ? `Lever (${Math.round(tile.price * 0.55)} M)`
       : `Hypothéquer (+${Math.floor(tile.price * 0.5)} M)`;
     const mBtn = makeBtn(mLabel, 'btn-secondary', () => {
-      if (game.toggleMortgage(cur.id, tile.index)) renderAll();
+      if (isOnlineGame && mp.role === 'client') { mp.sendAction({ type: 'mortgage', tileIndex: tile.index }); return; }
+      if (game.toggleMortgage(cur.id, tile.index)) { broadcastGameState(); renderAll(); }
     });
     mBtn.disabled = prop.mortgaged ? !game.canUnmortgage(cur.id, tile.index) : !game.canMortgage(cur.id, tile.index);
     deedActions.appendChild(mBtn);
@@ -737,45 +1111,10 @@ $('closeCardBtn').addEventListener('click', () => {
 });
 
 // ===== DICE ROLL, STEP-BY-STEP MOVEMENT & BOT TURN FLOW =====
-async function animatePawnSteps(player, steps, stepMs = 135, gen) {
-  let prevTile = visualPositions.has(player.id) ? visualPositions.get(player.id) : player.position;
-  for (const stepTile of steps) {
-    if (gen !== matchGen) return false;
-    spawnTrailOnTile(prevTile, player.color);
-    visualPositions.set(player.id, stepTile);
-    hoppingPlayerIds.add(player.id);
-    renderBoardState();
+async function runDiceAndStepsAnimation(roll, gen) {
+  const player = game.players[roll.playerId];
+  if (!player) return false;
 
-    // Bonus passage / arrêt sur la case Départ
-    if (stepTile === 0) {
-      game.grantPassStartBonus(player.id);
-      syncAllMoneyCounters(false, player.id);
-    }
-
-    prevTile = stepTile;
-    await sleep(stepMs);
-  }
-  hoppingPlayerIds.delete(player.id);
-  return gen === matchGen;
-}
-
-async function performRoll() {
-  if (isAnimating || game.phase !== 'await_roll') return;
-  const player = game.currentPlayer;
-  if (!player || player.bankrupt) return;
-
-  isAnimating = true;
-  const gen = matchGen;
-  const roll = game.rollDicePrepared();
-  if (!roll) {
-    isAnimating = false;
-    return;
-  }
-
-  renderCenterConsole();
-  renderSidePanel();
-
-  // Lancer physique des 2 dés (~0.7s)
   const d1El = $('die1');
   const d2El = $('die2');
   d1El.classList.remove('die-impact', 'die-double', 'rolling-phys');
@@ -791,12 +1130,12 @@ async function performRoll() {
 
   await sleep(540);
   clearInterval(ticks);
-  if (gen !== matchGen) return;
+  if (gen !== matchGen) return false;
 
   renderDie(d1El, roll.d1);
   renderDie(d2El, roll.d2);
   await sleep(160);
-  if (gen !== matchGen) return;
+  if (gen !== matchGen) return false;
 
   d1El.classList.remove('rolling-phys');
   d2El.classList.remove('rolling-phys');
@@ -805,16 +1144,9 @@ async function performRoll() {
   d2El.classList.add('die-impact');
   if (roll.isDouble) triggerDoubleHalo();
 
-  // Mettre à jour les soldes (ex: amende douanière 3e essai)
-  syncAllMoneyCounters(false);
-
-  // Déplacement case par case
-  if (roll.outcome === 'move' && roll.path.length > 0) {
-    const ok = await animatePawnSteps(player, roll.path, 135, gen);
-    if (!ok) return;
-    game.completeRollMove(player.id, roll.toPos, roll.passedStart);
-    landedTileIdx = roll.toPos;
-    selectedTileIdx = roll.toPos;
+  if (roll.outcome === 'move' && Array.isArray(roll.path) && roll.path.length > 0) {
+    const ok = await animatePawnSteps(player, roll.path, 135, gen, !isOnlineGame || mp.role === 'host');
+    if (!ok) return false;
   } else if (roll.outcome === 'go_customs') {
     spawnTrailOnTile(roll.fromPos, player.color);
     visualPositions.set(player.id, 10);
@@ -822,7 +1154,117 @@ async function performRoll() {
     renderBoardState();
     await sleep(220);
     hoppingPlayerIds.delete(player.id);
-    if (gen !== matchGen) return;
+    if (gen !== matchGen) return false;
+  }
+  return gen === matchGen;
+}
+
+async function animatePawnSteps(player, steps, stepMs = 135, gen, grantBonus = true) {
+  let prevTile = visualPositions.has(player.id) ? visualPositions.get(player.id) : player.position;
+  for (const stepTile of steps) {
+    if (gen !== matchGen) return false;
+    spawnTrailOnTile(prevTile, player.color);
+    visualPositions.set(player.id, stepTile);
+    hoppingPlayerIds.add(player.id);
+    renderBoardState();
+
+    // Bonus passage / arrêt sur la case Départ
+    if (grantBonus && stepTile === 0) {
+      game.grantPassStartBonus(player.id);
+      syncAllMoneyCounters(false, player.id);
+    }
+
+    prevTile = stepTile;
+    await sleep(stepMs);
+  }
+  hoppingPlayerIds.delete(player.id);
+  return gen === matchGen;
+}
+
+async function animateSecondaryMove(player, sec, gen, hadCard = false) {
+  await sleep(hadCard ? 360 : 200);
+  if (gen !== matchGen) return false;
+  if (sec.kind === 'move_rel' && sec.delta !== 0) {
+    const steps = [];
+    const dir = sec.delta > 0 ? 1 : -1;
+    for (let i = 1; i <= Math.abs(sec.delta); i++) {
+      steps.push((sec.fromPos + i * dir + 40) % 40);
+    }
+    return animatePawnSteps(player, steps, 135, gen, false);
+  }
+  if (sec.kind === 'move') {
+    const steps = [];
+    let p = sec.fromPos;
+    let guard = 0;
+    while (p !== sec.toPos && guard++ < 40) {
+      p = (p + 1) % 40;
+      steps.push(p);
+    }
+    const stepDelay = steps.length > 10 ? 55 : 95;
+    let prev = visualPositions.get(player.id) ?? sec.fromPos;
+    for (const s of steps) {
+      if (gen !== matchGen) return false;
+      spawnTrailOnTile(prev, player.color);
+      visualPositions.set(player.id, s);
+      hoppingPlayerIds.add(player.id);
+      renderBoardState();
+      prev = s;
+      await sleep(stepDelay);
+    }
+    hoppingPlayerIds.delete(player.id);
+    return gen === matchGen;
+  }
+  if (sec.kind === 'customs') {
+    spawnTrailOnTile(sec.fromPos, player.color);
+    visualPositions.set(player.id, 10);
+    hoppingPlayerIds.add(player.id);
+    renderBoardState();
+    await sleep(220);
+    hoppingPlayerIds.delete(player.id);
+    return gen === matchGen;
+  }
+  return true;
+}
+
+async function performRoll(allowRemoteHostCall = false) {
+  if (isAnimating || game.phase !== 'await_roll') return;
+  const player = game.currentPlayer;
+  if (!player || player.bankrupt) return;
+
+  if (isOnlineGame && mp.role === 'client') {
+    if (!canControlPlayer(player)) return;
+    mp.sendAction({ type: 'roll' });
+    return;
+  }
+  if (!allowRemoteHostCall && isOnlineGame && !player.isBot && !canControlPlayer(player)) return;
+
+  isAnimating = true;
+  const gen = matchGen;
+  const roll = game.rollDicePrepared();
+  if (!roll) {
+    isAnimating = false;
+    return;
+  }
+
+  if (isOnlineGame && mp.role === 'host') {
+    mp.broadcastEvent({ type: 'roll_anim', roll });
+  }
+
+  renderCenterConsole();
+  renderSidePanel();
+
+  const animOk = await runDiceAndStepsAnimation(roll, gen);
+  if (!animOk) return;
+
+  // Mettre à jour les soldes (ex: amende douanière 3e essai)
+  syncAllMoneyCounters(false);
+
+  // Résolution de la case d'arrivée
+  if (roll.outcome === 'move' && roll.path.length > 0) {
+    game.completeRollMove(player.id, roll.toPos, roll.passedStart);
+    landedTileIdx = roll.toPos;
+    selectedTileIdx = roll.toPos;
+  } else if (roll.outcome === 'go_customs') {
     landedTileIdx = 10;
     selectedTileIdx = 10;
   } else {
@@ -830,52 +1272,14 @@ async function performRoll() {
   }
 
   // Mouvement secondaire éventuel (carte événement ou Contrôle Douanier)
-  const sec = game.lastSecondaryMove;
-  const hadCard = !!game.lastCard;
-  if (hadCard) {
-    maybeShowCardModal(player.isBot);
-  }
+  const sec = game.lastSecondaryMove ? { ...game.lastSecondaryMove } : null;
+  const cardCopy = game.lastCard ? { ...game.lastCard, card: { ...game.lastCard.card } } : null;
+  if (cardCopy) maybeShowCardModal(player.isBot);
+
   if (sec && sec.playerId === player.id) {
     game.lastSecondaryMove = null;
-    await sleep(hadCard ? 360 : 200);
-    if (gen !== matchGen) return;
-    if (sec.kind === 'move_rel' && sec.delta !== 0) {
-      const steps = [];
-      const dir = sec.delta > 0 ? 1 : -1;
-      for (let i = 1; i <= Math.abs(sec.delta); i++) {
-        steps.push((sec.fromPos + i * dir + 40) % 40);
-      }
-      const ok = await animatePawnSteps(player, steps, 135, gen);
-      if (!ok) return;
-    } else if (sec.kind === 'move') {
-      const steps = [];
-      let p = sec.fromPos;
-      let guard = 0;
-      while (p !== sec.toPos && guard++ < 40) {
-        p = (p + 1) % 40;
-        steps.push(p);
-      }
-      const stepDelay = steps.length > 10 ? 55 : 95;
-      let prev = visualPositions.get(player.id) ?? sec.fromPos;
-      for (const s of steps) {
-        if (gen !== matchGen) return;
-        spawnTrailOnTile(prev, player.color);
-        visualPositions.set(player.id, s);
-        hoppingPlayerIds.add(player.id);
-        renderBoardState();
-        prev = s;
-        await sleep(stepDelay);
-      }
-      hoppingPlayerIds.delete(player.id);
-    } else if (sec.kind === 'customs') {
-      spawnTrailOnTile(sec.fromPos, player.color);
-      visualPositions.set(player.id, 10);
-      hoppingPlayerIds.add(player.id);
-      renderBoardState();
-      await sleep(220);
-      hoppingPlayerIds.delete(player.id);
-      if (gen !== matchGen) return;
-    }
+    const secOk = await animateSecondaryMove(player, sec, gen, !!cardCopy);
+    if (!secOk) return;
     landedTileIdx = player.position;
     selectedTileIdx = player.position;
   }
@@ -884,13 +1288,111 @@ async function performRoll() {
     visualPositions.set(pl.id, pl.position);
   }
   isAnimating = false;
+
+  if (isOnlineGame && mp.role === 'host') {
+    mp.broadcastEvent({
+      type: 'roll_done',
+      playerId: player.id,
+      snapshot: game.serializeState(),
+      secondaryMove: sec,
+      card: cardCopy,
+      landedTileIdx,
+    });
+  }
+
   renderAll();
   if (player && player.isBot) scheduleBotIfNeeded(850);
+}
+
+function handleRemoteClientAction(peerId, action) {
+  const senderId = peerToPlayerId.get(peerId);
+  if (senderId === undefined) return;
+  const cur = game.currentPlayer;
+
+  if (action.type === 'respond_trade') {
+    if (!pendingOnlineOffer || pendingOnlineOffer.toId !== senderId) return;
+    const offer = pendingOnlineOffer;
+    pendingOnlineOffer = null;
+    if (action.accepted) {
+      const from = game.players[offer.fromId];
+      const to = game.players[offer.toId];
+      if (game.executeTrade(offer)) {
+        const flashTiles = [
+          ...offer.offerTiles.map((idx) => ({ tileIndex: idx, color: to.color })),
+          ...offer.askTiles.map((idx) => ({ tileIndex: idx, color: from.color })),
+        ];
+        for (const f of flashTiles) flashTilePurchase(f.tileIndex, f.color);
+        broadcastGameState({ flashTiles });
+      }
+    } else {
+      game.logTradeRefused(offer.fromId, offer.toId);
+      broadcastGameState();
+    }
+    renderAll();
+    return;
+  }
+
+  if (!cur || cur.id !== senderId || isAnimating) return;
+
+  if (action.type === 'roll') {
+    performRoll(true);
+  } else if (action.type === 'pay_customs') {
+    if (game.payCustomsFine()) { broadcastGameState(); renderAll(); }
+  } else if (action.type === 'use_customs_pass') {
+    if (game.useCustomsPass()) { broadcastGameState(); renderAll(); }
+  } else if (action.type === 'buy') {
+    const tile = TILES[cur.position];
+    if (game.buyCurrentTile()) {
+      selectedTileIdx = tile.index;
+      flashTilePurchase(tile.index, cur.color);
+      broadcastGameState({ flashTiles: [{ tileIndex: tile.index, color: cur.color }], landedTileIdx: tile.index });
+      renderAll();
+    }
+  } else if (action.type === 'decline_buy') {
+    if (game.declineBuy()) { broadcastGameState(); renderAll(); }
+  } else if (action.type === 'build') {
+    if (game.buildOnTile(cur.id, action.tileIndex)) {
+      popTileBuilding(action.tileIndex);
+      broadcastGameState({ bldgPops: [action.tileIndex] });
+      renderAll();
+    }
+  } else if (action.type === 'sell_bldg') {
+    if (game.sellBuilding(cur.id, action.tileIndex)) { broadcastGameState(); renderAll(); }
+  } else if (action.type === 'mortgage') {
+    if (game.toggleMortgage(cur.id, action.tileIndex)) { broadcastGameState(); renderAll(); }
+  } else if (action.type === 'settle_debt') {
+    if (game.settleDebt()) { broadcastGameState(); renderAll(); }
+  } else if (action.type === 'bankrupt') {
+    if (game.declareBankruptcy()) { broadcastGameState(); renderAll(); scheduleBotIfNeeded(); }
+  } else if (action.type === 'end_turn') {
+    if (game.endTurn()) { broadcastGameState(); renderAll(); scheduleBotIfNeeded(); }
+  } else if (action.type === 'submit_trade' && action.offer) {
+    const offer = { ...action.offer, fromId: senderId };
+    if (!game.validateTrade(offer)) {
+      mp.sendToPeer(peerId, { type: 'trade_feedback', reason: 'Offre invalide ou bien indisponible.' });
+      return;
+    }
+    const target = game.players[offer.toId];
+    if (!target) return;
+    mp.sendToPeer(peerId, { type: 'trade_closed' });
+    if (target.id === myPlayerId) {
+      pendingOnlineOffer = offer;
+      pendingHumanOffer = offer;
+      showTradeConfirmModal(offer);
+    } else {
+      const targetPeer = playerIdToPeer.get(target.id);
+      if (targetPeer) {
+        pendingOnlineOffer = offer;
+        mp.sendToPeer(targetPeer, { type: 'trade_offer', offer });
+      }
+    }
+  }
 }
 
 function scheduleBotIfNeeded(delay = 650) {
   clearTimeout(botTimer);
   if (game.phase === 'game_over' || isAnimating) return;
+  if (isOnlineGame && mp.role !== 'host') return;
   const cur = game.currentPlayer;
   if (!cur || !cur.isBot || cur.bankrupt) return;
 
@@ -899,23 +1401,28 @@ function scheduleBotIfNeeded(delay = 650) {
     if (game.phase === 'await_roll') {
       if (cur.inCustoms && cur.customsPasses > 0) {
         game.useCustomsPass();
+        broadcastGameState();
       } else if (cur.inCustoms && cur.money >= 260) {
         game.payCustomsFine();
+        broadcastGameState();
       }
-      performRoll();
+      performRoll(true);
       return;
     }
     if (game.phase === 'await_buy') {
       const tile = TILES[cur.position];
       // Stratégie IA : acheter si trésorerie suffisante avec marge de sécurité
       const reserve = tile.type === 'airport' ? 90 : 120;
+      const fx = {};
       if (cur.money - tile.price >= reserve || (tile.price <= 160 && cur.money >= tile.price)) {
         if (game.buyCurrentTile()) {
           flashTilePurchase(tile.index, cur.color);
+          fx.flashTiles = [{ tileIndex: tile.index, color: cur.color }];
         }
       } else {
         game.declineBuy();
       }
+      broadcastGameState(fx);
       renderAll();
       scheduleBotIfNeeded(550);
       return;
@@ -926,6 +1433,7 @@ function scheduleBotIfNeeded(delay = 650) {
         popTileBuilding(idx);
       }
       game.endTurn();
+      broadcastGameState(builtTiles && builtTiles.length ? { bldgPops: builtTiles } : null);
       renderAll();
       scheduleBotIfNeeded(650);
     }
@@ -1056,6 +1564,24 @@ const bindMoneyPair = (rangeId, numId, key) => {
 bindMoneyPair('tradeOfferMoneyRange', 'tradeOfferMoneyNum', 'offerMoney');
 bindMoneyPair('tradeAskMoneyRange', 'tradeAskMoneyNum', 'askMoney');
 
+function showTradeConfirmModal(offer) {
+  const from = game.players[offer.fromId];
+  const target = game.players[offer.toId];
+  if (!from || !target) return;
+  $('confirmTradeTitle').textContent = `${target.icon} ${target.name}, acceptes-tu l'offre de ${from.name} ?`;
+  $('confirmTradeSummary').innerHTML = `
+    <div class="confirm-col">
+      <strong>${from.name.toUpperCase()} DONNE</strong>
+      ${describeOfferList(offer.offerTiles, offer.offerMoney)}
+    </div>
+    <div class="confirm-col">
+      <strong>${target.name.toUpperCase()} DONNE</strong>
+      ${describeOfferList(offer.askTiles, offer.askMoney)}
+    </div>
+  `;
+  $('tradeConfirmModal').classList.remove('hidden');
+}
+
 $('submitTradeBtn').addEventListener('click', () => {
   const offer = {
     fromId: tradeState.fromId,
@@ -1069,16 +1595,26 @@ $('submitTradeBtn').addEventListener('click', () => {
   const from = game.players[offer.fromId];
   if (!target || !from) return;
 
+  if (isOnlineGame && mp.role === 'client') {
+    mp.sendAction({ type: 'submit_trade', offer });
+    return;
+  }
+
   if (target.isBot) {
     const res = game.evaluateBotTrade(offer);
     if (res.accepted) {
       game.executeTrade(offer);
-      for (const idx of offer.offerTiles) flashTilePurchase(idx, target.color);
-      for (const idx of offer.askTiles) flashTilePurchase(idx, from.color);
+      const flashTiles = [
+        ...offer.offerTiles.map((idx) => ({ tileIndex: idx, color: target.color })),
+        ...offer.askTiles.map((idx) => ({ tileIndex: idx, color: from.color })),
+      ];
+      for (const f of flashTiles) flashTilePurchase(f.tileIndex, f.color);
+      if (isOnlineGame) broadcastGameState({ flashTiles });
       closeTradeModal();
       renderAll();
     } else {
       game.logTradeRefused(offer.fromId, offer.toId, res.reason);
+      if (isOnlineGame) broadcastGameState();
       $('tradeFeedback').textContent = res.reason;
       $('tradeFeedback').classList.remove('hidden');
       renderCenterConsole();
@@ -1086,31 +1622,42 @@ $('submitTradeBtn').addEventListener('click', () => {
     return;
   }
 
+  if (isOnlineGame && mp.role === 'host') {
+    const targetPeer = playerIdToPeer.get(target.id);
+    if (targetPeer) {
+      pendingOnlineOffer = offer;
+      mp.sendToPeer(targetPeer, { type: 'trade_offer', offer });
+      closeTradeModal();
+      return;
+    }
+  }
+
   // Joueur humain local -> afficher la modale Accepter / Refuser
   pendingHumanOffer = offer;
   closeTradeModal();
-  $('confirmTradeTitle').textContent = `${target.icon} ${target.name}, acceptes-tu l'offre de ${from.name} ?`;
-  $('confirmTradeSummary').innerHTML = `
-    <div class="confirm-col">
-      <strong>${from.name.toUpperCase()} DONNE</strong>
-      ${describeOfferList(offer.offerTiles, offer.offerMoney)}
-    </div>
-    <div class="confirm-col">
-      <strong>${target.name.toUpperCase()} DONNE</strong>
-      ${describeOfferList(offer.askTiles, offer.askMoney)}
-    </div>
-  `;
-  $('tradeConfirmModal').classList.remove('hidden');
+  showTradeConfirmModal(offer);
 });
 
 $('acceptTradeBtn').addEventListener('click', () => {
-  if (pendingHumanOffer) {
-    const from = game.players[pendingHumanOffer.fromId];
-    const to = game.players[pendingHumanOffer.toId];
-    if (game.executeTrade(pendingHumanOffer)) {
-      if (to) for (const idx of pendingHumanOffer.offerTiles) flashTilePurchase(idx, to.color);
-      if (from) for (const idx of pendingHumanOffer.askTiles) flashTilePurchase(idx, from.color);
+  if (isOnlineGame && mp.role === 'client') {
+    mp.sendAction({ type: 'respond_trade', accepted: true });
+    pendingHumanOffer = null;
+    $('tradeConfirmModal').classList.add('hidden');
+    return;
+  }
+  const offer = pendingOnlineOffer || pendingHumanOffer;
+  if (offer) {
+    const from = game.players[offer.fromId];
+    const to = game.players[offer.toId];
+    if (game.executeTrade(offer)) {
+      const flashTiles = [
+        ...(to ? offer.offerTiles.map((idx) => ({ tileIndex: idx, color: to.color })) : []),
+        ...(from ? offer.askTiles.map((idx) => ({ tileIndex: idx, color: from.color })) : []),
+      ];
+      for (const f of flashTiles) flashTilePurchase(f.tileIndex, f.color);
+      if (isOnlineGame) broadcastGameState({ flashTiles });
     }
+    pendingOnlineOffer = null;
     pendingHumanOffer = null;
   }
   $('tradeConfirmModal').classList.add('hidden');
@@ -1118,8 +1665,17 @@ $('acceptTradeBtn').addEventListener('click', () => {
 });
 
 $('refuseTradeBtn').addEventListener('click', () => {
-  if (pendingHumanOffer) {
-    game.logTradeRefused(pendingHumanOffer.fromId, pendingHumanOffer.toId);
+  if (isOnlineGame && mp.role === 'client') {
+    mp.sendAction({ type: 'respond_trade', accepted: false });
+    pendingHumanOffer = null;
+    $('tradeConfirmModal').classList.add('hidden');
+    return;
+  }
+  const offer = pendingOnlineOffer || pendingHumanOffer;
+  if (offer) {
+    game.logTradeRefused(offer.fromId, offer.toId);
+    if (isOnlineGame) broadcastGameState();
+    pendingOnlineOffer = null;
     pendingHumanOffer = null;
   }
   $('tradeConfirmModal').classList.add('hidden');
@@ -1145,6 +1701,14 @@ function checkGameOver() {
         <span style="color:#fde68a">${p.bankrupt ? 'Faillite' : `${game.getNetWorth(p.id)} M`}</span>
       </div>`)
     .join('');
+  const replayBtn = $('replayBtn');
+  if (isOnlineGame && mp.role === 'client') {
+    replayBtn.disabled = true;
+    replayBtn.textContent = "En attente de l'hôte…";
+  } else {
+    replayBtn.disabled = false;
+    replayBtn.textContent = 'REJOUER';
+  }
   $('endOverlay').classList.remove('hidden');
 }
 
@@ -1266,3 +1830,10 @@ buildBoardDOM();
 renderPlayerInputs();
 renderDie($('die1'), 3);
 renderDie($('die2'), 5);
+
+const urlRoom = sanitizeRoomCode(new URLSearchParams(window.location.search).get('room'));
+if (urlRoom.length >= 3) {
+  setSetupMode('online', false);
+  $('joinCodeInput').value = urlRoom;
+  attemptJoinRoom(urlRoom);
+}

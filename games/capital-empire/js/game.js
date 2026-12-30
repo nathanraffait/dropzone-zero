@@ -1139,4 +1139,39 @@ export class CapitalEmpireGame {
     }
     return total;
   }
+
+  // ===== SÉRIALISATION MULTIJOUEUR EN LIGNE =====
+  serializeState() {
+    return {
+      players: this.players.map((p) => ({ ...p })),
+      properties: [...this.properties.entries()].map(([k, v]) => [k, { ...v }]),
+      currentPlayerIdx: this.currentPlayerIdx,
+      phase: this.phase,
+      dice: [...this.dice],
+      doublesCount: this.doublesCount,
+      lastRolledDouble: this.lastRolledDouble,
+      pendingDebt: this.pendingDebt ? { ...this.pendingDebt } : null,
+      lastCard: this.lastCard ? { ...this.lastCard, card: { ...this.lastCard.card } } : null,
+      winnerId: this.winnerId,
+      logs: this.logs.map((l) => ({ ...l })),
+      turnNumber: this.turnNumber,
+    };
+  }
+
+  applySnapshot(snap) {
+    if (!snap || !Array.isArray(snap.players)) return;
+    this.players = snap.players.map((p) => ({ ...p }));
+    this.properties = new Map((snap.properties || []).map(([k, v]) => [Number(k), { ...v }]));
+    this.currentPlayerIdx = Number(snap.currentPlayerIdx) || 0;
+    this.phase = snap.phase || 'await_roll';
+    this.dice = Array.isArray(snap.dice) ? [...snap.dice] : [1, 1];
+    this.doublesCount = Number(snap.doublesCount) || 0;
+    this.lastRolledDouble = !!snap.lastRolledDouble;
+    this.pendingDebt = snap.pendingDebt ? { ...snap.pendingDebt } : null;
+    this.lastCard = snap.lastCard ? { ...snap.lastCard, card: { ...snap.lastCard.card } } : null;
+    this.winnerId = snap.winnerId ?? null;
+    this.logs = Array.isArray(snap.logs) ? snap.logs.map((l) => ({ ...l })) : [];
+    this.turnNumber = Number(snap.turnNumber) || 1;
+    this.lastSecondaryMove = null;
+  }
 }

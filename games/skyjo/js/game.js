@@ -562,4 +562,81 @@ export class SkyjoGame {
     }
     return best;
   }
+
+  // ===== SÉRIALISATION MULTIJOUEUR EN LIGNE (MASQUAGE DES CARTES CACHÉES) =====
+  serializeForPlayer(viewerPlayerId) {
+    const topDiscard = this.deck.peekDiscard();
+    let drawnCard = null;
+    if (this.drawnCard) {
+      const hideDrawn = this.drawnFrom === 'deck' && this.currentPlayerIdx !== viewerPlayerId;
+      drawnCard = hideDrawn
+        ? { id: -1, value: null, revealed: false, cleared: false, hidden: true }
+        : { id: this.drawnCard.id, value: this.drawnCard.value, revealed: true, cleared: false, hidden: false };
+    }
+
+    return {
+      mode: 'online',
+      roundNumber: this.roundNumber,
+      roundHistory: this.roundHistory.map((r) => r.map((item) => ({ ...item }))),
+      lastRoundSummary: this.lastRoundSummary
+        ? {
+            roundNumber: this.lastRoundSummary.roundNumber,
+            results: this.lastRoundSummary.results.map((item) => ({ ...item })),
+          }
+        : null,
+      currentPlayerIdx: this.currentPlayerIdx,
+      initialFlipPlayerIdx: this.initialFlipPlayerIdx,
+      phase: this.phase,
+      drawnCard,
+      drawnFrom: this.drawnFrom,
+      roundEnderId: this.roundEnderId,
+      finalTurnsRemaining: this.finalTurnsRemaining,
+      winnerId: this.winnerId,
+      lastClearedEvents: this.lastClearedEvents.map((e) => ({ ...e })),
+      logs: this.logs.map((l) => ({ ...l })),
+      deckDrawCount: this.deck.drawCount,
+      topDiscard: topDiscard ? { id: -1, value: topDiscard.value, revealed: true, cleared: false } : null,
+      players: this.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        color: p.color,
+        icon: p.icon,
+        isBot: !!p.isBot,
+        totalScore: p.totalScore,
+        roundScores: [...p.roundScores],
+        initialFlips: p.initialFlips,
+        grid: p.grid.map((c) => ({
+          id: c.id,
+          value: c.revealed ? c.value : null,
+          revealed: !!c.revealed,
+          cleared: !!c.cleared,
+        })),
+      })),
+    };
+  }
+
+  applySnapshot(snap) {
+    if (!snap || !Array.isArray(snap.players)) return;
+    this.mode = 'online';
+    this.roundNumber = Number(snap.roundNumber) || 1;
+    this.roundHistory = Array.isArray(snap.roundHistory) ? snap.roundHistory.map((r) => r.map((item) => ({ ...item }))) : [];
+    this.lastRoundSummary = snap.lastRoundSummary || null;
+    this.currentPlayerIdx = Number(snap.currentPlayerIdx) || 0;
+    this.initialFlipPlayerIdx = Number(snap.initialFlipPlayerIdx) || 0;
+    this.phase = snap.phase || 'initial_flip';
+    this.drawnCard = snap.drawnCard ? { ...snap.drawnCard } : null;
+    this.drawnFrom = snap.drawnFrom || null;
+    this.roundEnderId = snap.roundEnderId ?? null;
+    this.finalTurnsRemaining = Number(snap.finalTurnsRemaining) || 0;
+    this.winnerId = snap.winnerId ?? null;
+    this.lastClearedEvents = Array.isArray(snap.lastClearedEvents) ? snap.lastClearedEvents : [];
+    this.logs = Array.isArray(snap.logs) ? snap.logs.map((l) => ({ ...l })) : [];
+    this.deck.drawPile = new Array(Math.max(0, Number(snap.deckDrawCount) || 0)).fill(null);
+    this.deck.discardPile = snap.topDiscard ? [{ ...snap.topDiscard }] : [];
+    this.players = snap.players.map((p) => ({
+      ...p,
+      roundScores: [...(p.roundScores || [])],
+      grid: (p.grid || []).map((c) => ({ ...c })),
+    }));
+  }
 }
